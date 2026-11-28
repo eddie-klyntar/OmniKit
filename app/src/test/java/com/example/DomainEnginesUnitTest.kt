@@ -1,0 +1,202 @@
+package com.example
+
+import androidx.compose.ui.graphics.Color
+import com.example.core.catalog.ToolRegistry
+import com.example.core.design.ColorThemeRegistry
+import com.example.core.design.InterfaceStyleRegistry
+import com.example.domain.CalculatorEngine
+import com.example.domain.ColorEngine
+import com.example.domain.DocumentEngine
+import com.example.domain.DocumentRecord
+import com.example.domain.DuplicateMatchKind
+import com.example.domain.EncodingAlgorithm
+import com.example.domain.EncodingEngine
+import com.example.domain.FormatterEngine
+import com.example.domain.HashAlgorithm
+import com.example.domain.LoremIpsumDataset
+import com.example.domain.MathStatsFinanceEngine
+import com.example.domain.MathStatsFinanceEngine.PercentageMode
+import com.example.domain.ProductUnit
+import com.example.domain.RandomEngine
+import com.example.domain.SecurityHashEngine
+import com.example.domain.TextCaseMode
+import com.example.domain.TextEngine
+import com.example.domain.TextReverseMode
+import com.example.domain.UnicodeTextStyle
+import com.example.domain.UnitCategory
+import com.example.domain.UnitConverterEngine
+import com.example.domain.UnitPriceComparatorEngine
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import java.time.LocalDate
+import java.time.LocalDateTime
+import java.util.Random
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [36])
+class DomainEnginesUnitTest {
+  @Test
+  fun catalogAndAppearanceCountsMeetSpec() {
+    assertTrue("Expected at least 102 tools, got ${ToolRegistry.tools.size}", ToolRegistry.tools.size >= 102)
+    assertEquals(ToolRegistry.tools.size, ToolRegistry.tools.map { it.id }.distinct().size)
+    assertTrue("Expected at least 50 interface styles", InterfaceStyleRegistry.styles.size >= 50)
+    assertEquals(InterfaceStyleRegistry.styles.size, InterfaceStyleRegistry.styles.map { it.id }.distinct().size)
+    assertTrue("Expected at least 30 colour themes", ColorThemeRegistry.themes.size >= 30)
+    val oled = ColorThemeRegistry.findById("pure_oled_black")
+    assertTrue(oled.isOled)
+    assertEquals(Color.Black, oled.darkScheme.background)
+    assertEquals(Color.Black, oled.darkScheme.surface)
+    assertTrue("Expected >= 55 Lorem Ipsum languages", LoremIpsumDataset.languages.size >= 55)
+  }
+
+  @Test
+  fun calculatorPrecedenceAndScientific() {
+    assertEquals(14.0, CalculatorEngine.evaluate("2 + 3 * 4").getOrThrow().numericValue, 1e-9)
+    assertEquals(20.0, CalculatorEngine.evaluate("(2 + 3) * 4").getOrThrow().numericValue, 1e-9)
+    assertEquals(0.5, CalculatorEngine.evaluate("sin(30)", useDegrees = true).getOrThrow().numericValue, 1e-9)
+    assertEquals(120.0, CalculatorEngine.evaluate("5!").getOrThrow().numericValue, 1e-9)
+    assertEquals("0.3", CalculatorEngine.evaluate("0.1 + 0.2").getOrThrow().formatted)
+    assertTrue(CalculatorEngine.evaluate("10 / 0").isFailure)
+  }
+
+  @Test
+  fun unitConverterAndUnitPriceComparator() {
+    assertEquals(UnitCategory.entries.size, UnitConverterEngine.unitsByCategory.size)
+    val tempUnits = UnitConverterEngine.unitsByCategory.getValue(UnitCategory.TEMPERATURE)
+    val c = tempUnits.first { it.id == "c" }
+    val f = tempUnits.first { it.id == "f" }
+    assertEquals(212.0, UnitConverterEngine.convert(100.0, c, f), 1e-6)
+    assertEquals(0.0, UnitConverterEngine.convert(32.0, f, c), 1e-6)
+
+    // Compare 500g @ 2.00 USD (rate 80) = 160 INR -> 32 INR / 100g vs 1kg @ 250 INR -> 25 INR / 100g
+    val cmp = UnitPriceComparatorEngine.compare(
+      qtyA = 500.0, unitA = ProductUnit.GRAM, priceA = 2.0, rateAtoTarget = 80.0,
+      qtyB = 1.0, unitB = ProductUnit.KILOGRAM, priceB = 250.0, rateBtoTarget = 1.0,
+    )
+    assertTrue(cmp.compatible)
+    assertEquals(32.0, cmp.pricePerNormA, 1e-6)
+    assertEquals(25.0, cmp.pricePerNormB, 1e-6)
+    assertEquals("Product B", cmp.cheapestLabel)
+
+    val bad = UnitPriceComparatorEngine.compare(1.0, ProductUnit.KILOGRAM, 10.0, 1.0, 1.0, ProductUnit.LITRE, 10.0, 1.0)
+    assertFalse(bad.compatible)
+  }
+
+  @Test
+  fun percentageDiscountTipAgeFinanceStats() {
+    assertEquals(30.0, MathStatsFinanceEngine.calculatePercentage(PercentageMode.X_PERCENT_OF_Y, 15.0, 200.0).getOrThrow().result, 1e-6)
+    assertEquals(25.0, MathStatsFinanceEngine.calculatePercentage(PercentageMode.X_IS_WHAT_PERCENT_OF_Y, 50.0, 200.0).getOrThrow().result, 1e-6)
+    assertEquals(100.0, MathStatsFinanceEngine.calculatePercentage(PercentageMode.ORIGINAL_BEFORE_INCREASE, 20.0, 120.0).getOrThrow().result, 1e-6)
+    assertEquals(100.0, MathStatsFinanceEngine.calculatePercentage(PercentageMode.ORIGINAL_BEFORE_DECREASE, 20.0, 80.0).getOrThrow().result, 1e-6)
+
+    val disc = MathStatsFinanceEngine.calculateDiscount(1000.0, listOf(20.0, 10.0), couponFlat = 20.0)
+    assertEquals(700.0, disc.finalPrice, 1e-6)
+
+    val age = MathStatsFinanceEngine.calculateAge(LocalDate.of(2000, 2, 29), LocalDate.of(2025, 3, 1)).getOrThrow()
+    assertEquals(25, age.years)
+
+    val diff = MathStatsFinanceEngine.calculateDateDifference(
+      LocalDateTime.of(2026, 1, 1, 0, 0),
+      LocalDateTime.of(2026, 1, 8, 0, 0),
+      inclusive = false,
+    )
+    assertEquals(7L, diff.totalDays)
+    assertEquals(1L, diff.weeks)
+
+    val zeroInterestLoan = MathStatsFinanceEngine.calculateReducingBalanceLoan(12000.0, 0.0, 12)
+    assertEquals(1000.0, zeroInterestLoan.emi, 1e-4)
+
+    val compound = MathStatsFinanceEngine.calculateInterest(1000.0, 10.0, 2, isCompound = true, compoundsPerYear = 1)
+    assertEquals(1210.0, compound.finalAmount, 0.05)
+
+    val tax = MathStatsFinanceEngine.calculateTax(118.0, isTaxInclusive = true, components = listOf("CGST" to 9.0, "SGST" to 9.0))
+    assertEquals(100.0, tax.netAmount, 1e-6)
+    assertEquals(18.0, tax.taxAmount, 1e-6)
+
+    val stats = MathStatsFinanceEngine.calculateStatistics(listOf(2.0, 4.0, 4.0, 4.0, 5.0, 5.0, 7.0, 9.0)).getOrThrow()
+    assertEquals(5.0, stats.mean, 1e-6)
+    assertEquals(2.0, stats.popStdDev, 1e-6)
+  }
+
+  @Test
+  fun textAndEncodingEnginesWorkAccurately() {
+    val styled = TextEngine.applyUnicodeStyle("OmniKit", UnicodeTextStyle.BOLD)
+    assertTrue(styled.isNotEmpty() && styled != "OmniKit")
+    assertEquals("omni_kit_tools", TextEngine.convertCase("OmniKit Tools", TextCaseMode.SNAKE))
+    assertEquals("omniKitTools", TextEngine.convertCase("omni_kit_tools", TextCaseMode.CAMEL))
+
+    // Emoji grapheme safety check
+    val rev = TextEngine.reverseText("Hi 👋", TextReverseMode.ENTIRE)
+    assertEquals("👋 iH", rev)
+
+    val roundTripAlgos = listOf(
+      EncodingAlgorithm.BASE64 to "",
+      EncodingAlgorithm.BASE64_URL to "",
+      EncodingAlgorithm.BASE32 to "",
+      EncodingAlgorithm.BASE58 to "",
+      EncodingAlgorithm.HEXADECIMAL to "",
+      EncodingAlgorithm.BINARY to "",
+      EncodingAlgorithm.OCTAL to "",
+      EncodingAlgorithm.CAESAR to "7",
+      EncodingAlgorithm.VIGENERE to "OMNI",
+      EncodingAlgorithm.RAIL_FENCE to "3",
+      EncodingAlgorithm.ATBASH to "",
+      EncodingAlgorithm.ROT13 to "",
+      EncodingAlgorithm.ROT47 to "",
+    )
+    for ((algo, key) in roundTripAlgos) {
+      val sample = "OmniKit 2026!"
+      val enc = EncodingEngine.encode(algo, sample, key).getOrThrow()
+      val dec = EncodingEngine.decode(algo, enc, key).getOrThrow()
+      assertEquals("Failed round-trip for ${algo.name}", sample, dec)
+    }
+  }
+
+  @Test
+  fun hashesBiasedRandomColorAndDuplicateDocuments() {
+    assertEquals(
+      "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
+      SecurityHashEngine.hashText("abc", HashAlgorithm.SHA256),
+    )
+    assertEquals("900150983cd24fb0d6963f7d28e17f72", SecurityHashEngine.hashText("abc", HashAlgorithm.MD5))
+    assertEquals("352441c2", SecurityHashEngine.hashText("abc", HashAlgorithm.CRC32))
+
+    // Verify biased coin (90% Heads) skews significantly toward Heads
+    val rng = Random(42L)
+    var heads = 0
+    repeat(1000) {
+      if (RandomEngine.flipCoin(0.90, rng) == RandomEngine.CoinSide.HEADS) heads++
+    }
+    assertTrue("Expected biased coin >= 840 heads, got $heads", heads >= 840)
+
+    // Verify biased dice favors face 6 when given heavy weight
+    var sixes = 0
+    repeat(1000) {
+      if (RandomEngine.rollWeightedDie(listOf(1.0, 1.0, 1.0, 1.0, 1.0, 20.0), rng) == 6) sixes++
+    }
+    assertTrue("Expected loaded sixes > 650, got $sixes", sixes > 650)
+
+    // WCAG Black vs White is 21:1
+    assertEquals(21.0, ColorEngine.contrastRatio(Color.Black, Color.White), 1e-4)
+
+    // Document duplicate detection
+    val normSame = "omnikit offline privacy utility suite contract terms"
+    val d1 = DocumentRecord("u1", "a.pdf", 100, "PDF", "hash1", normSame, "th1", DocumentEngine.wordShingles(normSame), true)
+    val d2 = DocumentRecord("u2", "b.pdf", 100, "PDF", "hash1", normSame, "th1", DocumentEngine.wordShingles(normSame), true)
+    val d3 = DocumentRecord("u3", "c.docx", 90, "DOCX", "hash2", normSame, "th1", DocumentEngine.wordShingles(normSame), true)
+    val groups = DocumentEngine.findWholeDocumentDuplicates(listOf(d1, d2, d3), 80)
+    assertTrue(groups.any { it.kind == DuplicateMatchKind.EXACT_BINARY && it.documents.size == 2 })
+    assertTrue(groups.any { it.kind == DuplicateMatchKind.IDENTICAL_CONTENT && it.documents.size == 3 })
+
+    // Formatters
+    val csvJson = FormatterEngine.csvToJson("k,v\na,1\nb,2").getOrThrow()
+    assertTrue(csvJson.contains("\"k\": \"a\""))
+    val xmlJson = FormatterEngine.xmlToJson("<root><n>42</n></root>").getOrThrow()
+    assertTrue(xmlJson.contains("\"n\": \"42\""))
+  }
+}

@@ -1,11 +1,69 @@
-<div align="center">
+# OmniKit
 
-<img width="1200" height="475" alt="GHBanner" src="https://github.com/user-attachments/assets/0aa67016-6eaf-458a-adb2-6e31a0763ed6" />
+**OmniKit** is a comprehensive, offline-first, privacy-focused native Android all-in-one utility app built with **Kotlin**, **Jetpack Compose**, and **Material Design 3**.
 
-  <h1>Built with AI Studio</h2>
+> *A comprehensive collection of everyday calculators, converters, generators, text utilities, image tools and productivity features.*
 
-  <p>The fastest path from prompt to production with Gemini.</p>
+---
 
-  <a href="https://aistudio.google.com/apps">Start building</a>
+## Key Architecture & Design
 
-</div>
+- **102 Built-in Functional Utilities**: 52 primary tools + 50 additional developer, math, shopping, media, text, accessibility, and document tools.
+- **Strictly Separated Customization (`Interface Style` × `Colour Theme`)**:
+  - **50 Distinct Interface Styles** (`InterfaceStyleRegistry`) modifying card corners, borders, elevation, hard brutalist shadows, liquid/frosted glass alpha, background canvas patterns (dot grid, blueprint, scanlines, aurora, horizon, art deco, etc.), typography pairing, and density.
+  - **32+ Built-in Colour Themes** (`ColorThemeRegistry`) including Pure OLED Black (`#000000`), High-Contrast Light/Dark, Solarized, Nord, Dracula, Gruvbox, Retro Terminal, Cyber Neon, and optional Android 12+ Material You Dynamic Color, plus System / Light / Dark / Scheduled Night Dark mode.
+  - Persistent preferences via **Jetpack DataStore** and history/palettes/presets via **Room**.
+
+---
+
+## Build & Test Instructions
+
+Use `gradle` directly in this environment (do not create `local.properties`):
+
+```bash
+# Run unit & Robolectric UI tests
+gradle :app:testDebugUnitTest
+
+# Build debug APK
+gradle :app:assembleDebug
+```
+
+---
+
+## Permissions Rationale (Least Privilege)
+
+| Permission | Reason |
+| --- | --- |
+| `CAMERA` (runtime) | Used only when opening Flashlight/Torch or Live QR/Barcode Scanner. Photo Picker fallback scans images without Camera permission. |
+| `RECORD_AUDIO` (runtime) | Used only while Sound Level Detector is actively open to compute approximate dB SPL from PCM amplitude. Never recorded or saved. |
+| `POST_NOTIFICATIONS` (runtime, API 33+) | Shows local completion alerts for Countdown, Pomodoro, and HIIT timers. |
+| `VIBRATE` | Haptic touch feedback and timer completion vibration. |
+| `INTERNET` / `ACCESS_NETWORK_STATE` | Optional manual refresh in Currency Converter (`open.er-api.com`). Every other tool runs 100% offline. |
+
+Broad media permissions (`READ_EXTERNAL_STORAGE`, `READ_MEDIA_IMAGES`) are **never** requested; image tools use the zero-permission Android Photo Picker and document tools use the Storage Access Framework (SAF).
+
+---
+
+## Platform & Hardware Notes
+
+- **AVIF Image Export**: Android `Bitmap.CompressFormat` does not provide universal native AVIF encoding across API 24+; JPEG, PNG, and WebP are encoded natively, and AVIF selection clearly explains this limitation.
+- **Legacy `.doc` Binary Files**: Modern `.docx`, `.pdf`, and `.txt`/`.csv`/`.md` files are parsed cleanly on-device. Binary OLE2 `.doc` uses best-effort text run extraction with clear fallback messaging.
+- **Calibrations**: Microphone dB readings vary by device hardware and are clearly labeled as uncalibrated estimates. Screen Ruler supports manual calibration saved in DataStore.
+
+---
+
+## Open-Source Dependencies
+
+- Jetpack Compose, Material 3, Navigation Compose, Room, DataStore, WorkManager, CameraX, ExifInterface (Apache 2.0)
+- ZXing Core (`com.google.zxing:core`) (Apache 2.0)
+- Google ML Kit Barcode Scanning (`com.google.mlkit:barcode-scanning`) (Google APIs Terms)
+- PdfBox-Android (`com.tom-roush:pdfbox-android`) (Apache 2.0)
+- Coil, OkHttp, Retrofit, Moshi (Apache 2.0)
+
+---
+
+## Credits
+
+- **Made by:** cuntfucker
+- **Concept and product direction:** cuntfucker
+- **AI assistance:** ChatGPT (OpenAI), Gemini 4 Hydrogen

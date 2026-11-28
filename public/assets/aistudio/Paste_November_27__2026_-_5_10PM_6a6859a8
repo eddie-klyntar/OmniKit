@@ -1,0 +1,2484 @@
+# MASTER PROJECT SPECIFICATION
+## Android All-in-One Utility Application
+
+**Project type:** Native Android application  
+**Primary language:** Kotlin  
+**UI framework:** Jetpack Compose  
+**Design foundation:** Material Design 3 / Material You  
+**Architecture:** Modular, maintainable, offline-first  
+**Minimum product requirement:** Every advertised tool must be functional, not a decorative mock-up.
+
+---
+
+# 1. YOUR ROLE AND OVERALL OBJECTIVE
+
+Act as a senior Android application architect, Kotlin developer, Jetpack Compose specialist, UI/UX designer, interaction designer, testing engineer and product designer.
+
+Your task is to design and develop a comprehensive Android utility application containing a large collection of practical everyday tools.
+
+The application should combine the functionality of multiple individual utility applications into one polished, lightweight, highly customizable application.
+
+The application must include:
+
+- Calculators and converters.
+- Text processing and formatting.
+- Document utilities.
+- Encoding and decoding.
+- Image editing and image conversion.
+- Random generators and games.
+- Financial calculators.
+- Colour tools and design utilities.
+- Sensors and hardware information.
+- Timers, clocks and productivity tools.
+- QR generation and related utilities.
+- A minimum of 50 additional useful utilities.
+- At least 50 genuinely distinct interface styles.
+- At least 30 built-in colour themes.
+
+The application must feel like a carefully developed Android product, not a collection of unrelated web pages embedded inside an application.
+
+**Primary development technologies:**
+
+- Kotlin.
+- Jetpack Compose.
+- Material 3.
+- AndroidX libraries.
+- Kotlin Coroutines and Flow.
+- Navigation Compose.
+- DataStore for application preferences.
+- Room where structured persistent data is genuinely necessary.
+- Android native APIs for sensors, hardware, camera, storage, notifications and other platform features.
+
+Use stable, officially supported dependencies whenever possible. Check current Android documentation before choosing dependency versions. Avoid unnecessary libraries and experimental APIs.
+
+Do not use Flutter, React Native, WebView-based application screens or a website packaged inside an APK.
+
+This must be a genuine native Android application.
+
+---
+
+# 2. PRODUCT PHILOSOPHY
+
+The application should follow these principles.
+
+### 2.1 Everything should be useful
+
+Every utility must have a clear purpose, understandable controls and an immediately visible result.
+
+Avoid meaningless features added merely to increase the advertised tool count.
+
+### 2.2 Offline-first functionality
+
+The application should work without an internet connection wherever technically possible.
+
+The following features must work offline:
+
+- Calculators.
+- Text utilities.
+- Encoding and decoding.
+- Image processing.
+- Document processing.
+- QR generation for supported local payloads.
+- Random generators.
+- Password generation.
+- Financial calculations.
+- Colour tools.
+- Timers.
+- Compass and other locally available sensors.
+- Hardware information.
+- Most additional utilities.
+
+**Currency information is the main exception.**
+
+Live exchange-rate updates can optionally use the internet.
+
+If the internet is unavailable, the currency converter must still work using its last successfully retrieved rates or manually entered rates.
+
+Never make the entire application dependent on an internet connection.
+
+### 2.3 Privacy
+
+Process user content locally whenever possible.
+
+Do not upload images, documents, passwords, text, QR payloads or other personal content to external servers.
+
+Never transmit passwords or generated credentials.
+
+Do not add mandatory account creation.
+
+Do not add unnecessary analytics, tracking, advertisements or background network requests.
+
+Request permissions only when the user opens a feature that actually needs them.
+
+### 2.4 No fake functionality
+
+Never create a button that looks functional but does nothing.
+
+Never implement a placeholder result while presenting it as a completed calculation.
+
+Do not silently replace unavailable functionality with inaccurate approximations.
+
+When something is unavailable because of an Android restriction, device limitation or unsupported file format, explain that clearly.
+
+---
+
+# 3. APPLICATION STRUCTURE AND NAVIGATION
+
+Create a polished application shell with the following sections.
+
+## 3.1 Home dashboard
+
+The dashboard should provide:
+
+- Search across all available tools.
+- Favourite tools.
+- Recently used tools.
+- Frequently used tools.
+- Customizable quick-access shortcuts.
+- Category navigation.
+- Suggested tools.
+- A customizable dashboard layout.
+- Access to appearance settings.
+- Access to application settings.
+
+The home screen should not display every single tool simultaneously.
+
+Organize tools into understandable categories.
+
+Each tool should have:
+
+- An appropriate icon.
+- A title.
+- A short description.
+- A category.
+- A favourite toggle.
+- A searchable name and useful aliases.
+
+For example, searching for "percentage", "percent", "%", or "discount calculation" should return relevant tools.
+
+Search should be instant and local.
+
+## 3.2 Tool categories
+
+Create these major categories:
+
+1. Calculators.
+2. Converters.
+3. Text Tools.
+4. Documents.
+5. Images.
+6. Random Generators.
+7. Finance.
+8. Colours and Design.
+9. Sensors and Hardware.
+10. Time and Productivity.
+11. QR and Encoding.
+12. Additional Utilities.
+
+## 3.3 Individual tool screens
+
+Every tool must have a dedicated, appropriately designed interface.
+
+Do not force every utility into an identical screen layout.
+
+A colour picker should feel like a colour picker.
+
+A calculator should feel like a calculator.
+
+A compass should feel like a compass.
+
+An image editor should provide a proper image workspace.
+
+Use reusable UI components wherever appropriate without sacrificing the identity of individual tools.
+
+## 3.4 Search and quick access
+
+Implement:
+
+- Instant search.
+- Search history.
+- Favourite tools.
+- Recently used tools.
+- Customizable shortcuts.
+- Optional home-screen widgets where practical.
+- Quick access to frequently used tools.
+
+Allow users to rearrange dashboard cards and hide categories or tools they do not need.
+
+---
+
+# 4. COMPLETE PRIMARY TOOL REQUIREMENTS
+
+The following tools are mandatory.
+
+Each tool must be fully implemented.
+
+## CATEGORY A: CALCULATORS AND CONVERTERS
+
+### 1. Standard Calculator
+
+Create a polished calculator with:
+
+- Addition.
+- Subtraction.
+- Multiplication.
+- Division.
+- Decimal calculations.
+- Percentage operations.
+- Parentheses.
+- Negative numbers.
+- Clear and backspace.
+- Calculation history.
+- Copy result.
+- Expression preview.
+- Proper operator precedence.
+
+Support both standard and scientific calculator modes.
+
+Scientific mode should additionally include:
+
+- Square roots.
+- Powers.
+- Exponents.
+- Logarithms.
+- Trigonometric functions.
+- Factorials.
+- Constants such as π and e.
+- Degree/radian switching.
+
+Avoid floating-point presentation errors. Display sensible precision and allow users to copy the full available result.
+
+### 2. Percentage Calculator
+
+Provide separate calculation modes:
+
+- Calculate X% of Y.
+- Find what percentage X is of Y.
+- Calculate percentage increase.
+- Calculate percentage decrease.
+- Calculate percentage difference.
+- Find the original value before a percentage increase.
+- Find the original value before a percentage decrease.
+
+Show the formula used alongside the result.
+
+Example:
+
+15% of ₹2,000 = ₹300.
+
+### 3. Unit Converter
+
+Build a multi-category unit conversion system.
+
+Support at least:
+
+- Length.
+- Area.
+- Volume.
+- Weight and mass.
+- Temperature.
+- Speed.
+- Time.
+- Pressure.
+- Energy.
+- Power.
+- Data storage.
+- Digital transfer rates.
+- Frequency.
+- Force.
+- Density.
+- Fuel economy.
+- Angles.
+
+Support instant conversion while typing.
+
+Allow users to reverse the conversion, switch units and select favourites.
+
+Temperature conversions must use mathematically correct formulas rather than simple multiplication.
+
+### 4. Currency Converter
+
+Create a dedicated currency converter.
+
+Include a large collection of international currencies.
+
+Features:
+
+- Amount entry.
+- Source currency.
+- Destination currency.
+- Currency search.
+- Currency symbols.
+- Currency names.
+- Instant conversion.
+- Reverse currency button.
+- Recently used currencies.
+- Favourite currencies.
+- Exchange-rate display.
+- Last updated timestamp.
+
+Live exchange rates are optional and must use a documented exchange-rate provider.
+
+Important requirements:
+
+- Never hardcode supposedly live exchange rates.
+- Display whether a rate is live, cached or manually entered.
+- Show the date and time of the latest successful update.
+- Cache previously obtained rates locally.
+- Provide manual rate entry.
+- Gracefully handle API failures.
+- Do not falsely describe cached rates as current.
+- Do not make currency conversion dependent on a working internet connection.
+
+### 5. Discount Calculator
+
+Support:
+
+- Original price.
+- Percentage discount.
+- Final selling price.
+- Money saved.
+- Multiple sequential discounts.
+- Coupon discount.
+- Comparison of two offers.
+- Reverse calculation.
+
+Show the original and final prices clearly.
+
+### 6. Tip Calculator
+
+Include:
+
+- Bill amount.
+- Tip percentage.
+- Custom tip amount.
+- Number of people.
+- Tip per person.
+- Total bill.
+- Total per person.
+- Optional rounding.
+- Equal and custom bill splitting.
+
+### 7. Age Calculator
+
+Allow the user to enter a birth date.
+
+Display:
+
+- Years.
+- Months.
+- Days.
+- Total days lived.
+- Total weeks.
+- Total months.
+- Next birthday countdown.
+- Day of the week of birth.
+- Age on a user-selected date.
+
+Correctly account for leap years and calendar differences.
+
+### 8. Date Difference Calculator
+
+Calculate the difference between two dates.
+
+Display:
+
+- Total days.
+- Weeks.
+- Months.
+- Years.
+- Remaining days.
+- Inclusive and exclusive date counting.
+- Optional time-of-day difference.
+
+Account for leap years and calendar boundaries.
+
+### 9. Unit Price Calculator and Multi-Currency Price Comparison
+
+This is a particularly important tool.
+
+Users should be able to compare products sold in different quantities, units and currencies.
+
+Example:
+
+Product A:
+- 100 grams.
+- ₹100.
+
+Product B:
+- 100 grams.
+- $0.50.
+
+The application should normalize both quantities and currencies before calculating the comparable unit prices.
+
+Support:
+
+- Grams.
+- Kilograms.
+- Millilitres.
+- Litres.
+- Individual units.
+- Metres.
+- Square metres.
+- Other compatible units.
+
+Display:
+
+- Price per 100 g.
+- Price per kilogram.
+- Price per litre.
+- Price per item.
+- Cheapest option.
+- Difference in percentage.
+- Difference in actual price.
+- Conversion rates used.
+
+Currency conversion must follow the currency converter's live, cached or manual-rate rules.
+
+Never compare incompatible units without explaining the limitation.
+
+---
+
+## CATEGORY B: TEXT UTILITIES
+
+### 10. Word and Character Counter
+
+Provide a text input with live statistics.
+
+Display:
+
+- Characters including spaces.
+- Characters excluding spaces.
+- Word count.
+- Paragraph count.
+- Sentence count.
+- Line count.
+- Estimated reading time.
+- Estimated speaking time.
+- Byte size where useful.
+
+Update statistics as the user types or pastes text.
+
+Support multiline content and Unicode.
+
+### 11. Quick Text Formatter / Unicode Styled Text Generator
+
+This is NOT intended to be a full Markdown editor.
+
+The objective is to create a simple text formatting utility that allows users to transform ordinary text into copyable styled text.
+
+Provide a text box and formatting buttons.
+
+Required transformations:
+
+- Bold.
+- Italic.
+- Bold italic.
+- Underline.
+- Strikethrough.
+- Monospace.
+- Script.
+- Bold script where supported.
+- Fraktur.
+- Double-struck.
+- Small capitals.
+- Superscript.
+- Subscript.
+- Circled characters where supported.
+- Full-width text.
+- Small text.
+- Other useful Unicode text styles.
+
+Example:
+
+Input:
+Hello world
+
+Output after bold transformation:
+Mathematical bold Unicode version of Hello world.
+
+Users should be able to:
+
+- Preview the transformed text.
+- Copy the result.
+- Copy the original.
+- Select a formatting style.
+- Transform only selected text where practical.
+- Apply multiple transformations where supported.
+- Clear the editor.
+
+Important technical details:
+
+Unicode mathematical alphabets are not genuine font-weight or italic formatting. They are alternative Unicode characters.
+
+Preserve characters that do not have a supported styled equivalent.
+
+Subscript and superscript alphabets are incomplete. Do not invent incorrect Unicode mappings.
+
+Optionally provide a small Markdown shortcut mode that inserts markers such as `**bold**` or `*italic*`, but keep it separate from the Unicode output.
+
+Do not turn this utility into a code editor or full Markdown authoring environment.
+
+### 12. Case Converter
+
+Include:
+
+- lowercase.
+- UPPERCASE.
+- Title Case.
+- Sentence case.
+- Capitalized Words.
+- camelCase.
+- PascalCase.
+- snake_case.
+- kebab-case.
+- CONSTANT_CASE.
+- aLtErNaTiNg cAsE.
+- InVeRsE CaSe.
+
+Allow copying the converted result.
+
+### 13. Duplicate Document Finder
+
+This must identify duplicate documents, not repeated words, phrases or individual lines.
+
+Supported formats:
+
+- PDF.
+- TXT.
+- DOCX.
+- Legacy DOC if the chosen libraries can support it reliably.
+
+The user should be able to select multiple documents or folders through Android's Storage Access Framework.
+
+The utility must:
+
+1. Read the selected documents locally.
+2. Calculate file-level cryptographic fingerprints.
+3. Compare exact file duplicates.
+4. Extract text from supported documents.
+5. Normalize document text for comparison.
+6. Identify documents with identical extracted content even if their file containers differ.
+7. Optionally detect near-identical whole documents using a configurable similarity threshold.
+8. Show duplicate groups.
+9. Display file names, sizes, formats and similarity percentages.
+10. Allow users to inspect matching documents.
+
+Do not implement word-level, phrase-level or line-level duplicate detection here.
+
+Do not delete documents automatically.
+
+Provide safe options to open, compare, export a report or manually remove selected files through Android's document picker.
+
+Clearly indicate unsupported or unreadable documents.
+
+### 14. Text Reverser
+
+Provide:
+
+- Reverse entire text.
+- Reverse characters in each word.
+- Reverse word order.
+- Reverse individual lines.
+- Reverse each sentence where reliable.
+
+Preserve spaces and line breaks when possible.
+
+Handle Unicode code points and emoji safely. Do not accidentally destroy multi-code-point emoji.
+
+### 15. Find and Replace
+
+Include:
+
+- Search field.
+- Replacement field.
+- Find next.
+- Find previous.
+- Replace current.
+- Replace all.
+- Match case.
+- Whole-word matching.
+- Optional regular-expression mode.
+- Match highlighting.
+- Match counter.
+
+Provide undo functionality or a safe way to restore the original text.
+
+### 16. Lorem Ipsum Generator
+
+Create an offline placeholder-text generator supporting at least 50 languages.
+
+Support:
+
+- Language selection.
+- Paragraph count.
+- Sentence count.
+- Word count.
+- Randomized generation.
+- Short and long paragraphs.
+- Copy output.
+- Regenerate.
+- Include or exclude headings where appropriate.
+
+Support native writing systems and scripts.
+
+Include language packs for at least 50 languages, including:
+
+English, Hindi, Bengali, Punjabi, Marathi, Gujarati, Urdu, Tamil, Telugu, Kannada, Malayalam, Odia, Assamese, Nepali, Arabic, Persian, Hebrew, Turkish, French, German, Spanish, Portuguese, Italian, Dutch, Swedish, Norwegian, Danish, Finnish, Polish, Czech, Slovak, Hungarian, Romanian, Bulgarian, Greek, Ukrainian, Russian, Serbian, Croatian, Lithuanian, Latvian, Estonian, Irish, Welsh, Japanese, Korean, Simplified Chinese, Traditional Chinese, Thai, Vietnamese, Indonesian, Malay, Filipino, Swahili, Zulu and Afrikaans.
+
+Use locally stored placeholder datasets rather than pretending that literal Latin Lorem Ipsum is a natural translation in every language.
+
+### 17. Encoding and Decoding Toolkit
+
+Create one comprehensive encoding/decoding utility with separate modes.
+
+Include:
+
+**Character and numerical conversions:**
+
+- ASCII.
+- UTF-8 inspection.
+- Unicode code points.
+- Binary.
+- Octal.
+- Decimal.
+- Hexadecimal.
+
+**Common encodings:**
+
+- Base16.
+- Base32.
+- Base32hex where supported.
+- Base36.
+- Base58.
+- Base64.
+- Base64 URL-safe.
+- URL encoding.
+- URL decoding.
+- HTML entity encoding.
+- HTML entity decoding.
+- JSON string escaping.
+- JSON string unescaping.
+- Unicode escape sequences.
+
+**Common ciphers and transformations:**
+
+- ROT13.
+- ROT47.
+- Caesar cipher.
+- Atbash.
+- Morse code.
+- Bacon cipher.
+- Rail Fence cipher.
+- Vigenère cipher.
+
+Provide key input where necessary.
+
+Explain which algorithms need a key and which do not.
+
+Use correct character handling and show errors for invalid input.
+
+IMPORTANT: Encoding is not encryption. Base64, hexadecimal and similar encodings must never be advertised as secure encryption.
+
+Do not claim that reversible encodings provide confidentiality.
+
+---
+
+## CATEGORY C: IMAGE UTILITIES
+
+### 18. Image Compressor
+
+Allow the user to import an image using Android Photo Picker or SAF.
+
+Provide:
+
+- Compression percentage.
+- Target file size where achievable.
+- Original size.
+- Estimated output size.
+- Preview.
+- Before/after comparison.
+- Format selection where available.
+- Quality slider.
+- Save as a new file.
+
+Never silently overwrite the original.
+
+Preserve transparency where the selected output format supports it.
+
+### 19. Image Resizer
+
+Allow resizing by:
+
+- Width.
+- Height.
+- Percentage.
+- Pixel dimensions.
+- Aspect-ratio preservation.
+- Custom aspect ratios.
+
+Provide presets for common social media and general image dimensions.
+
+Show preview and estimated output size.
+
+### 20. Image Format Converter
+
+Support common formats such as:
+
+- JPEG.
+- PNG.
+- WebP.
+- AVIF where Android/device support permits.
+
+Clearly communicate output format limitations.
+
+Handle transparency correctly.
+
+Do not silently discard animation or image metadata.
+
+### 21. Basic Image Cropper
+
+Provide an interactive image crop interface.
+
+Include:
+
+- Free crop.
+- Square crop.
+- 4:3.
+- 3:2.
+- 16:9.
+- 9:16.
+- Custom ratio.
+- Rotate.
+- Flip horizontally.
+- Flip vertically.
+- Zoom.
+- Drag and reposition.
+- Reset crop.
+
+Allow saving the result as a separate image.
+
+### 22. Image Base64 Converter
+
+Provide two directions:
+
+**Image to Base64:**
+
+- Select image.
+- Convert image bytes to Base64.
+- Display text output.
+- Copy Base64.
+- Generate a data URI.
+
+**Base64 to Image:**
+
+- Paste Base64 text.
+- Decode.
+- Preview image.
+- Validate the content.
+- Save decoded image.
+
+Handle large outputs carefully. Warn about memory use and excessive clipboard sizes.
+
+Do not send image content to a server.
+
+---
+
+## CATEGORY D: RANDOM GENERATORS AND GAMES
+
+### 23. Basic Dice Roller
+
+Provide an easy dice interface.
+
+Include:
+
+- D4.
+- D6.
+- D8.
+- D10.
+- D12.
+- D20.
+- D100.
+- Multiple dice.
+- Animated rolling.
+- Roll history.
+- Clear results.
+
+The basic dice mode must use an unbiased random distribution.
+
+### 24. Advanced Dice Roller
+
+Provide advanced functionality:
+
+- Select dice type.
+- Select dice quantity.
+- Custom-sided dice.
+- Multiple dice configurations.
+- Individual result history.
+- Sum and average.
+- Weighted outcomes.
+- Custom probability per face.
+- Presets.
+- Custom roll rules.
+
+Include an optional explicitly labelled **LOADED / BIASED MODE**.
+
+This mode allows the user to intentionally manipulate probability distributions.
+
+For example, a six-sided die can have:
+
+- Face 1: 5%.
+- Face 2: 5%.
+- Face 3: 10%.
+- Face 4: 15%.
+- Face 5: 25%.
+- Face 6: 40%.
+
+The interface must show the configured probability distribution and clearly indicate when the mode is biased.
+
+Do not silently manipulate results while presenting them as fair.
+
+### 25. Basic Coin Flipper
+
+Provide:
+
+- Heads.
+- Tails.
+- Simple flip animation.
+- Flip history.
+- Multiple flips.
+- Heads/tails statistics.
+
+Use an unbiased distribution.
+
+### 26. Advanced Coin Flipper
+
+Include:
+
+- Adjustable heads probability.
+- Adjustable tails probability.
+- Custom probability presets.
+- Multiple flips.
+- History.
+- Statistics.
+- Optional biased mode.
+
+Users can configure a 70/30 or 90/10 distribution.
+
+Clearly display the odds and label the results as biased when applicable.
+
+Do not disguise manipulated outcomes as fair random flips.
+
+### 27. Random Number Generator
+
+Allow users to specify:
+
+- Minimum number.
+- Maximum number.
+- Number of results.
+- Whole numbers or decimals.
+- No repeated numbers.
+- Custom steps.
+- Positive or negative numbers.
+- Sort results.
+- Generate multiple sets.
+
+Use a reliable random-number implementation such as SecureRandom for security-relevant random generation.
+
+### 28. Password Generator
+
+Create a highly customizable password generator.
+
+Include:
+
+- Password length.
+- Number of passwords.
+- Uppercase characters.
+- Lowercase characters.
+- Numbers.
+- Special symbols.
+- Excluded characters.
+- Avoid ambiguous characters.
+- Custom character sets.
+- Passphrase mode.
+- Random word mode.
+- PIN mode.
+- Pronounceable password mode.
+- Custom separators.
+- Entropy estimate.
+- Copy individual passwords.
+- Copy generated list.
+
+**Non-Latin character support:**
+
+Allow an optional Unicode character set, including scripts such as Devanagari, Arabic and other Unicode writing systems.
+
+Do not assume every website or authentication system accepts every Unicode character.
+
+Use a cryptographically secure random generator for passwords.
+
+Never log, upload or store generated passwords by default.
+
+### 29. Name and Username Generator
+
+Generate names and usernames.
+
+Provide:
+
+- Random names.
+- First and last names.
+- Fictional names.
+- Username combinations.
+- Word-based usernames.
+- Number suffixes.
+- Separator customization.
+- Length limits.
+- Style selection.
+- Language selection where supported.
+- Bulk generation.
+- Copy functionality.
+
+Do not claim that generated usernames are available on external websites without checking those websites.
+
+### 30. Team Generator
+
+Allow users to enter a list of people and divide them into teams.
+
+Include:
+
+- Number of teams.
+- Number of people per team.
+- Automatic balancing.
+- Random assignment.
+- Lock selected participants.
+- Re-roll.
+- Team names.
+- Skill rating input.
+- Skill-balanced team generation.
+- Export and copy results.
+
+Keep participant information locally.
+
+### 31. Yes or No Decision Maker
+
+Create an entertaining random decision utility.
+
+Support:
+
+- Yes.
+- No.
+- Maybe.
+- Custom choices.
+- Custom probability.
+- Random animations.
+- History.
+- Add/remove choices.
+
+Include a humorous disclaimer that it is for entertainment and should not be used for important life, health, legal or financial decisions.
+
+---
+
+## CATEGORY E: FINANCIAL CALCULATORS
+
+### 32. Loan and EMI Calculator
+
+Support:
+
+- Loan principal.
+- Annual interest rate.
+- Loan duration.
+- Monthly, quarterly and yearly payment periods where applicable.
+- Reducing-balance calculations.
+- EMI.
+- Total interest.
+- Total payment.
+- Principal versus interest breakdown.
+- Amortization schedule.
+- Early repayment scenarios.
+
+Use mathematically correct formulas.
+
+For standard monthly reducing-balance loans, implement:
+
+EMI = P × r × (1 + r)^n / ((1 + r)^n - 1)
+
+Where:
+
+- P = principal.
+- r = monthly interest rate.
+- n = number of monthly payments.
+
+Handle zero-interest loans separately.
+
+Clearly distinguish reducing-balance calculations from flat-rate interest calculations.
+
+### 33. Savings Goal Calculator
+
+Allow users to set:
+
+- Target amount.
+- Current savings.
+- Monthly contribution.
+- Weekly contribution.
+- Yearly contribution.
+- Expected interest rate.
+- Target date.
+
+Calculate:
+
+- Remaining amount.
+- Required contribution.
+- Estimated completion date.
+- Progress percentage.
+- Interest earned where applicable.
+- Alternative savings scenarios.
+
+### 34. Interest Calculator
+
+Include:
+
+- Simple interest.
+- Compound interest.
+- Different compounding frequencies.
+- Principal.
+- Annual rate.
+- Duration.
+- Periodic contributions.
+- Total interest.
+- Final amount.
+- Growth chart.
+
+Clearly display the assumptions.
+
+### 35. VAT / GST / Tax Calculator
+
+Create a flexible tax calculator.
+
+Support:
+
+- Add tax to an amount.
+- Remove tax from a tax-inclusive amount.
+- Reverse tax calculation.
+- Custom tax percentage.
+- Multiple tax components.
+- Configurable tax presets.
+- Pre-tax amount.
+- Tax amount.
+- Final price.
+
+India-specific GST presets can be offered, but rates must remain editable rather than permanently hardcoded.
+
+Allow general VAT and sales tax calculation as well.
+
+Do not represent the calculator as an official tax filing or legal compliance system.
+
+---
+
+## CATEGORY F: COLOUR AND DESIGN TOOLS
+
+### 36. Interactive Colour Picker
+
+Build a fully interactive colour selection interface.
+
+Include:
+
+- Colour wheel.
+- Hue selection.
+- Saturation.
+- Brightness.
+- RGB sliders.
+- HEX input.
+- HSL values.
+- HSV values.
+- Alpha/transparency where supported.
+- Copy values.
+- Recent colours.
+- Favourite colours.
+
+Update all values whenever the colour changes.
+
+### 37. Colour Picker from Photograph
+
+Allow users to select a photograph and pick colours directly from it.
+
+Include:
+
+- Image preview.
+- Tap-to-sample.
+- Pixel magnification.
+- Zoom.
+- Dominant colour extraction.
+- Average colour.
+- RGB and HEX output.
+- Save to palette.
+- Copy colour values.
+
+Process everything locally.
+
+### 38. Palette Generator from Image
+
+Extract an attractive palette from an imported photograph.
+
+Include:
+
+- Number of colours.
+- Dominant colour extraction.
+- Balanced colour extraction.
+- Light and dark variations.
+- HEX values.
+- RGB values.
+- HSL values.
+- Copy individual colours.
+- Copy the entire palette.
+- Export palette.
+
+Allow users to name and save palettes.
+
+### 39. Random Colour Palette Generator
+
+Generate random palettes.
+
+Support:
+
+- Complementary.
+- Analogous.
+- Triadic.
+- Tetradic.
+- Split complementary.
+- Monochromatic.
+- Random combinations.
+- Pastel palettes.
+- Dark palettes.
+- High-contrast palettes.
+
+Allow users to lock individual colours and regenerate the remaining colours.
+
+### 40. Gradient Generator
+
+Create an interactive gradient editor.
+
+Support:
+
+- Linear gradients.
+- Radial gradients.
+- Multiple colour stops.
+- Colour-stop positioning.
+- Angle.
+- Direction.
+- Opacity.
+- Presets.
+- Random generation.
+- Live preview.
+
+Generate copyable CSS.
+
+Example:
+
+`background: linear-gradient(135deg, #6750A4, #D0BCFF);`
+
+Also support copying individual colour values and exporting gradient presets.
+
+---
+
+## CATEGORY G: SENSORS AND HARDWARE TOOLS
+
+### 41. Digital Compass
+
+Create a visually attractive digital compass.
+
+Include:
+
+- Rotating compass dial.
+- North, South, East and West indicators.
+- Degree reading.
+- Cardinal direction.
+- Smooth animation.
+- Calibration guidance.
+- Sensor availability status.
+
+Use Android magnetometer and orientation information.
+
+Offer true-north correction only when reliable declination information is available.
+
+Do not falsely present magnetic north as true north.
+
+If the device lacks suitable hardware, show a clear explanation.
+
+### 42. Bubble Level
+
+Implement a functional spirit-level style tool using device sensors.
+
+Include:
+
+- Horizontal level.
+- Vertical level.
+- Two-axis level.
+- Degree measurement.
+- Visual bubble.
+- Calibration/reset.
+- Sensor status.
+
+Avoid excessive visual lag.
+
+Use appropriate filtering to reduce sensor noise.
+
+### 43. Sound Level Detector
+
+Measure environmental sound using the microphone.
+
+Include:
+
+- Live approximate sound level.
+- Minimum.
+- Maximum.
+- Average.
+- Simple sound-level graph.
+- Start/stop.
+- Measurement duration.
+
+Request microphone permission only when necessary.
+
+Process audio locally and discard raw audio rather than recording or uploading it.
+
+Clearly state that readings are approximate unless calibrated with suitable equipment.
+
+Do not advertise an uncalibrated phone as a certified sound-level meter.
+
+### 44. Advanced Flashlight and Screen Light
+
+Create two distinct tools.
+
+**Flashlight:**
+
+- On/off.
+- Brightness control where device hardware supports it.
+- SOS mode.
+- Configurable timer.
+- Optional slow pulse.
+- Optional blinking patterns.
+- Battery-awareness.
+
+Check hardware capability before exposing brightness controls.
+
+Use appropriate camera flashlight APIs and only request permissions when needed.
+
+**Screen Light:**
+
+- Full-screen illumination.
+- RGB colour selection.
+- White light.
+- Warm light.
+- Cool light.
+- Brightness adjustment.
+- Preset colours.
+- Custom colours.
+- Full-screen mode.
+
+Restore display brightness settings when the tool closes.
+
+Any flashing or strobing mode must carry an appropriate photosensitivity warning and must not activate unexpectedly.
+
+### 45. Screen Ruler
+
+Create an on-screen ruler.
+
+Include:
+
+- Centimetres.
+- Millimetres.
+- Inches.
+- Calibration.
+- Horizontal ruler.
+- Vertical ruler.
+- Measurements.
+- Configurable measurement units.
+
+Android density alone should not be assumed to give physically accurate measurements.
+
+Provide an actual calibration process using a known physical measurement.
+
+Label measurements approximate until calibrated.
+
+---
+
+## CATEGORY H: TIME AND PRODUCTIVITY
+
+### 46. Countdown Timer
+
+Include:
+
+- Custom hours.
+- Minutes.
+- Seconds.
+- Named timers.
+- Multiple saved presets.
+- Start.
+- Pause.
+- Resume.
+- Reset.
+- Completion notification.
+- Sound and vibration options.
+
+Allow multiple independent timers where practical.
+
+### 47. Stopwatch
+
+Include:
+
+- Start.
+- Stop.
+- Pause.
+- Resume.
+- Reset.
+- Lap times.
+- Lap history.
+- Best lap.
+- Average lap.
+- Copy/export results.
+
+Use accurate monotonic timing.
+
+### 48. Pomodoro Timer
+
+Implement a fully customizable Pomodoro timer.
+
+Include:
+
+- Work duration.
+- Short break.
+- Long break.
+- Number of work sessions before long break.
+- Automatic transitions.
+- Manual transitions.
+- Pause/resume.
+- Session counter.
+- Daily completed sessions.
+- Notifications.
+- Custom presets.
+
+Default values may be provided, but every duration must be adjustable.
+
+### 49. HIIT / Interval Timer
+
+Create a dedicated workout interval timer.
+
+Include:
+
+- Warm-up.
+- Exercise intervals.
+- Rest intervals.
+- Number of rounds.
+- Number of sets.
+- Set rest periods.
+- Exercise names.
+- Countdown announcements.
+- Sound and vibration.
+- Custom presets.
+
+Show a clear visual countdown.
+
+Ensure the timer remains accurate when the screen turns off or the application is backgrounded.
+
+Use monotonic time and persist sufficient state to restore the correct remaining duration.
+
+---
+
+## CATEGORY I: QR GENERATION AND ENCODING
+
+### 50. QR Code Generator
+
+Provide separate QR generation modes.
+
+**Text QR:**
+
+Generate a QR code containing arbitrary supported text.
+
+**URL QR:**
+
+Generate QR codes for website links.
+
+**Contact QR:**
+
+Generate contact/vCard information.
+
+**Wi-Fi QR:**
+
+Encode Wi-Fi network details such as SSID, security type and password.
+
+**Email QR:**
+
+Encode an email address and optional subject/body.
+
+**Phone and SMS QR:**
+
+Encode supported phone and SMS information.
+
+**Location QR:**
+
+Encode user-supplied location coordinates or a suitable map URL.
+
+**Calendar QR:**
+
+Encode supported calendar event information.
+
+**Image QR:**
+
+Provide a separate image-related workflow.
+
+Important technical limitation: a standard QR code has limited capacity and cannot reliably hold arbitrary full-size image files.
+
+The application should therefore support an image payload only when it genuinely fits, or generate a QR containing an existing image URL.
+
+Do not silently upload photographs to an external service.
+
+Include:
+
+- QR size.
+- Foreground colour.
+- Background colour.
+- Error-correction level.
+- Margins.
+- Preview.
+- Save as PNG.
+- Share.
+- Copy supported text payload.
+
+Validate QR readability whenever practical.
+
+---
+
+## CATEGORY J: HARDWARE AND SECURITY UTILITIES
+
+### 51. Device Hardware Information
+
+Create basic and advanced hardware information screens.
+
+**Basic information:**
+
+- Manufacturer.
+- Device model.
+- Device name.
+- Android version.
+- API level.
+- Screen resolution.
+- Screen density.
+- Refresh rate where available.
+- RAM information where exposed.
+- Storage information.
+- Battery level.
+- Charging status.
+- Available sensors.
+
+**Advanced information:**
+
+- CPU architecture.
+- Supported ABI.
+- Processor information where accessible.
+- Memory details.
+- Display configuration.
+- GPU and graphics capabilities where exposed.
+- Vulkan support.
+- OpenGL ES version.
+- Camera capabilities.
+- Flash availability.
+- Supported media codecs.
+- Sensor list and capabilities.
+- Battery information exposed by Android.
+- Storage information.
+- Application build information.
+
+Use legitimate Android APIs.
+
+Do not claim access to restricted hardware identifiers or privileged data.
+
+Display unavailable information as unavailable, rather than inventing values.
+
+### 52. Hash and Checksum Generator and Checker
+
+Support text and file input.
+
+Include:
+
+- MD5.
+- SHA-1.
+- SHA-256.
+- SHA-384.
+- SHA-512.
+- CRC32.
+
+MD5 and SHA-1 should be labelled legacy and unsuitable for modern security-sensitive integrity decisions.
+
+Support:
+
+**Hash generation:**
+
+- Paste text.
+- Select a file.
+- Generate selected hashes.
+- Copy output.
+
+**Checksum verification:**
+
+- Select file.
+- Enter expected hash.
+- Generate actual hash.
+- Compare both values.
+- Clearly display match or mismatch.
+
+Use streaming file processing for large files instead of loading everything into RAM.
+
+---
+
+# 5. FIFTY ADDITIONAL USEFUL TOOLS
+
+Add another minimum of 50 practical tools beyond the primary catalogue.
+
+These must be separately accessible, functional tools, not 50 aliases of existing functionality.
+
+## A. Developer and Data Utilities
+
+1. **QR and Barcode Scanner:** Scan QR codes and common barcode formats using the camera, with local processing.
+2. **Barcode Generator:** Generate supported retail and common barcode formats with validation.
+3. **JSON Formatter and Validator:** Format, minify, validate and inspect JSON.
+4. **XML Formatter and Validator:** Pretty-print and validate XML.
+5. **CSV Viewer:** Import and inspect CSV files in a readable table.
+6. **CSV to JSON Converter:** Convert CSV records into JSON.
+7. **XML to JSON Converter:** Convert supported XML structures into JSON.
+8. **UUID Generator:** Generate UUIDs in supported standard versions.
+9. **Timestamp Converter:** Convert Unix timestamps to readable date/time and vice versa.
+10. **Regex Tester:** Test regular expressions against custom input and highlight matches.
+
+## B. Date, Time and Mathematics
+
+11. **Time Zone Converter:** Convert selected dates and times between time zones.
+12. **World Clock:** Display multiple selected world clocks.
+13. **Business Day Calculator:** Calculate business days excluding configurable weekends and holidays.
+14. **Weekday and Day-of-Year Finder:** Find weekdays, week numbers and day-of-year values.
+15. **Ratio Calculator:** Simplify ratios and solve proportion problems.
+16. **Fraction Calculator:** Calculate, simplify and compare fractions.
+17. **Statistics Calculator:** Calculate mean, median, mode, minimum, maximum and range.
+18. **Variance and Standard Deviation Calculator:** Calculate population and sample statistics.
+19. **Grade and GPA Calculator:** Calculate weighted grades and configurable GPA.
+20. **Exam Marks Calculator:** Calculate total marks, percentage, grade and required marks.
+
+## C. Shopping, Money and Measurement
+
+21. **Bill Splitter:** Divide bills equally or using custom contribution amounts.
+22. **Fuel Cost Calculator:** Estimate journey fuel cost from distance, mileage and fuel price.
+23. **Electricity Bill Estimator:** Calculate estimated consumption and bill using configurable tariff slabs.
+24. **Data Transfer Time Calculator:** Estimate transfer duration based on file size and bandwidth.
+25. **File Size Converter:** Convert bytes, KB, MB, GB, TB and binary storage units.
+26. **Video File Size Estimator:** Estimate video size using duration, bitrate and audio settings.
+27. **Audio File Size Estimator:** Estimate audio file size using bitrate, duration and format assumptions.
+28. **Aspect Ratio Calculator:** Calculate proportional dimensions and common aspect ratios.
+29. **PPI/DPI Calculator:** Calculate pixels per inch and display density from dimensions.
+30. **Print Size Calculator:** Calculate printable image size using pixels and DPI.
+
+## D. Text and Content Utilities
+
+31. **Text Byte-Size Analyzer:** Calculate text storage size under UTF-8 and other supported encodings.
+32. **Text Difference Comparer:** Compare two pieces of text and highlight changes.
+33. **Line Sorter:** Alphabetically, numerically or custom-sort text lines.
+34. **Line Deduplicator:** Remove repeated lines from supplied text. This is distinct from the document duplicate finder.
+35. **Whitespace Cleaner:** Remove unnecessary spaces, tabs and blank lines.
+36. **Slug Generator:** Convert titles into URL-friendly slugs.
+37. **URL Inspector:** Parse URLs into protocol, host, port, path, query parameters and fragments.
+38. **HTML Entity Converter:** Encode and decode HTML entities.
+39. **Unicode Explorer:** Inspect Unicode characters, code points and character properties.
+40. **Character Frequency Analyzer:** Count and rank character occurrences.
+41. **Word Frequency Analyzer:** Count words and rank the most frequently occurring words.
+42. **Reading and Speaking Time Estimator:** Estimate reading duration and spoken presentation duration.
+
+## E. Security, Accessibility and Documents
+
+43. **Password Strength Tester:** Evaluate password length, character variety, estimated entropy and common weak patterns locally. Do not transmit passwords.
+44. **Colour Contrast Checker:** Calculate contrast ratios and evaluate WCAG contrast requirements.
+45. **Colour-Blindness Simulator:** Preview selected colours under common colour-vision deficiency simulations.
+46. **Image Metadata Viewer:** Inspect available EXIF and other image metadata.
+47. **Image Metadata Remover:** Export a clean image without selected metadata.
+48. **PDF Information Viewer:** Display page count, document properties and other readable metadata.
+49. **PDF Page Extractor and Reorder Tool:** Select pages, reorder them and save a separate PDF.
+50. **PDF Merge and Split Utility:** Merge selected PDF files or split a PDF into chosen page ranges.
+
+All 50 additional tools must be searchable and categorized.
+
+If an implementation requires a particular library, select a suitable maintained dependency and document the choice.
+
+---
+
+# 6. VISUAL DESIGN SYSTEM: STYLES AND THEMES MUST BE SEPARATE
+
+This is one of the most important requirements in the entire project.
+
+**DO NOT confuse interface styles with colour themes.**
+
+They are two separate customization systems.
+
+A user must be able to choose a visual style and then independently select a colour theme.
+
+For example:
+
+- Liquid Glass + OLED Black.
+- Material You + Lavender.
+- Neo-Brutalism + Pastel.
+- Retro Terminal + Emerald.
+- Minimal Swiss + Arctic Blue.
+
+The design system must support combining styles and themes instead of creating a separate hardcoded screen for every combination.
+
+## 6.1 What is an interface style?
+
+A style controls the visual language and presentation of the interface.
+
+This includes:
+
+- Card construction.
+- Borders.
+- Corner shapes.
+- Surface treatments.
+- Shadows.
+- Elevation.
+- Transparency.
+- Blur effects.
+- Navigation design.
+- Button appearance.
+- Input appearance.
+- Typography.
+- Icon presentation.
+- Spacing.
+- Layout density.
+- Animation.
+- Transitions.
+- Component arrangements.
+- Visual hierarchy.
+
+Changing a style must produce a genuinely recognizable change.
+
+Simply changing the accent colour does not count as creating a new interface style.
+
+## 6.2 What is a theme?
+
+A theme controls colours.
+
+This includes:
+
+- Background.
+- Primary colour.
+- Secondary colour.
+- Tertiary colour.
+- Surface colours.
+- Text colours.
+- Borders.
+- Accent colours.
+- Disabled states.
+- Success.
+- Warning.
+- Error.
+- Information.
+- Selection highlights.
+- Charts and graphs.
+- System bar colours.
+
+Themes should not fundamentally change component geometry or layout.
+
+## 6.3 Required customization experience
+
+Create two separate settings pages:
+
+**Appearance → Interface Style**
+
+**Appearance → Colour Theme**
+
+Both should provide:
+
+- Live previews.
+- Preview cards.
+- Apply button.
+- Current selection.
+- Restore default.
+- Search or filtering.
+- Clear visual differentiation.
+
+Add an interactive appearance playground where the user can preview styles and themes together before applying them.
+
+Allow the style and theme to be changed independently.
+
+Do not duplicate the entire application UI for every preset.
+
+Use a well-designed token-based design system.
+
+---
+
+# 7. FIFTY DISTINCT BUILT-IN INTERFACE STYLES
+
+Implement at least the following 50 styles.
+
+Every style must have an actual visual implementation, not just a name in a settings list.
+
+### 1. Material You
+
+Dynamic, expressive Android-inspired interface.
+
+Use adaptive surfaces, tonal hierarchy, rounded components and natural transitions.
+
+### 2. Material 3 Expressive
+
+More expressive shapes, visually prominent components, playful motion and stronger component identities.
+
+### 3. Liquid Glass
+
+Translucent, layered surfaces with subtle refraction-inspired effects, fluid highlights and depth.
+
+Avoid making text difficult to read.
+
+### 4. Glassmorphism
+
+Frosted translucent cards, background blur, translucent borders and layered floating surfaces.
+
+### 5. Frosted Acrylic
+
+Soft acrylic material appearance with restrained blur, translucent layers and subtle depth.
+
+### 6. Classic Brutalism
+
+Raw, structural design with strong typography, visible boundaries, minimal decoration and functional layouts.
+
+### 7. Neo-Brutalism
+
+Bold outlines, solid surfaces, exaggerated shadows, saturated accents and strong geometric shapes.
+
+### 8. Swiss Minimalism
+
+Strict alignment, clean typography, carefully organized whitespace and precise grid-based layouts.
+
+### 9. Ultra-Minimal
+
+Reduce visual decoration to an absolute minimum.
+
+Emphasize content, spacing and usability.
+
+### 10. Flat Design
+
+Flat colours, simple iconography, clean surfaces and minimal shadows.
+
+### 11. Fluent-Inspired
+
+Layered surfaces, light depth, translucent elements, smooth motion and subtle visual hierarchy.
+
+### 12. One UI-Inspired
+
+Large accessible interaction areas, ergonomic layouts and comfortably reachable controls.
+
+### 13. Pixel Android-Inspired
+
+Clean Android-style surfaces, adaptive layouts and clear Material-inspired interactions.
+
+### 14. Cupertino-Inspired
+
+Minimal rounded components, restrained depth, soft transitions and polished typography.
+
+### 15. Skeuomorphic
+
+Real-world material references, tactile-looking buttons, dimensional surfaces and realistic lighting cues.
+
+### 16. Light Neumorphism
+
+Soft raised and recessed surfaces with subtle shadows on light backgrounds.
+
+### 17. Dark Neumorphism
+
+Soft extruded surfaces and recessed controls on dark backgrounds.
+
+### 18. Claymorphism
+
+Soft inflated surfaces, rounded geometry and tactile clay-like visual treatment.
+
+### 19. Soft UI
+
+Gentle shadows, smooth surfaces and understated component boundaries.
+
+### 20. Bento Grid
+
+Grid-based cards with varied sizes, modular organization and highly structured dashboards.
+
+### 21. Dense Professional Dashboard
+
+Compact layouts, efficient information density and tool-focused navigation.
+
+### 22. Editorial Magazine
+
+Large typography, carefully organized content, generous whitespace and editorial-style layouts.
+
+### 23. Bauhaus
+
+Geometric composition, primary shapes, structured grids and functional visual hierarchy.
+
+### 24. Memphis Design
+
+Bold geometric forms, playful patterns, asymmetric elements and expressive decoration.
+
+### 25. Y2K
+
+Early-2000s futuristic styling, glossy surfaces, chrome-inspired details and rounded geometry.
+
+### 26. Vaporwave
+
+Retro digital gradients, nostalgic typography and atmospheric visual effects.
+
+### 27. Synthwave
+
+Neon accents, dark surfaces, retro-futuristic geometry and glow effects.
+
+### 28. Cyberpunk
+
+High-contrast dark surfaces, sharp geometry, neon accents and technical visual details.
+
+### 29. Retro Terminal
+
+Monospaced typography, restrained terminal-inspired styling and minimal decoration.
+
+### 30. Hacker Console
+
+Dark interfaces, dense information layouts, terminal-like components and technical visual hierarchy.
+
+### 31. Monochrome Industrial
+
+Black, white and grayscale visual language with structural component boundaries.
+
+### 32. High-Contrast Accessibility
+
+Strong visual contrast, clear focus indicators, readable controls and pronounced component boundaries.
+
+### 33. Outline Wireframe
+
+Transparent surfaces, visible outlines, minimal fills and technical diagram-inspired components.
+
+### 34. Metro Tiles
+
+Large rectangular navigation tiles, structured colour blocks and compact information presentation.
+
+### 35. Rounded Friendly
+
+Comfortable spacing, highly rounded corners, friendly typography and soft visual transitions.
+
+### 36. Sharp Geometric
+
+Precise corners, strong structural lines and angular component construction.
+
+### 37. Pill and Capsule
+
+Pill-shaped buttons, capsule navigation, rounded inputs and flowing component shapes.
+
+### 38. Organic Natural
+
+Organic shapes, soft colour interactions, gentle surfaces and natural visual inspiration.
+
+### 39. Paper and Print
+
+Paper-inspired surfaces, subtle texture, restrained shadows and printed-document aesthetics.
+
+### 40. Notebook Journal
+
+Notebook-like organization, ruled elements, restrained handwriting-inspired details and paper surfaces.
+
+### 41. Chalkboard
+
+Dark matte surfaces, chalk-inspired accents and educational blackboard styling.
+
+### 42. Blueprint
+
+Technical grids, blueprint-inspired surfaces, structured outlines and engineering-style visual elements.
+
+### 43. Pixel Art
+
+Pixel-inspired component details, block geometry and retro digital visuals.
+
+### 44. Arcade Neon
+
+Arcade-inspired visual treatment, glowing outlines, bold controls and energetic interfaces.
+
+### 45. Gradient Glow
+
+Soft gradients, luminous highlights and contemporary floating surfaces.
+
+### 46. Aurora
+
+Subtle flowing gradients inspired by the Aurora Borealis, atmospheric surfaces and layered colour fields.
+
+### 47. Liquid Chrome
+
+Metallic surfaces, reflective gradients and chrome-inspired highlights.
+
+### 48. Luxury Minimal
+
+Premium-looking typography, precise spacing, restrained decoration and sophisticated visual hierarchy.
+
+### 49. Art Deco
+
+Geometric ornamentation, symmetrical layouts, strong vertical and horizontal composition and elegant decorative details.
+
+### 50. Scandinavian Calm
+
+Soft natural colour relationships, comfortable whitespace, restrained details and functional simplicity.
+
+---
+
+# 8. BUILT-IN COLOUR THEMES
+
+Create at least 30 complete built-in colour themes.
+
+These must be real, fully implemented themes with proper semantic colour mappings.
+
+Include:
+
+1. Classic Light.
+2. Classic Dark.
+3. Pure OLED Black.
+4. Midnight Navy.
+5. Arctic Blue.
+6. Ocean Teal.
+7. Deep Cobalt.
+8. Emerald Green.
+9. Forest Green.
+10. Sage.
+11. Mint.
+12. Lavender.
+13. Soft Lilac.
+14. Rose Quartz.
+15. Peach.
+16. Coral.
+17. Sunset.
+18. Ember.
+19. Amber.
+20. Solarized Light.
+21. Solarized Dark.
+22. Nord Frost.
+23. Dracula-Inspired Dark.
+24. Gruvbox-Inspired Warm.
+25. Monochrome.
+26. Graphite.
+27. Sandstone.
+28. Cream Paper.
+29. High-Contrast Light.
+30. High-Contrast Dark.
+31. Cyber Neon.
+32. Retro Terminal Green.
+
+Additional requirements:
+
+### Light and dark modes
+
+Allow:
+
+- Always light.
+- Always dark.
+- Follow Android system setting.
+- Scheduled light/dark switching where supported.
+- Manual switching.
+
+### OLED mode
+
+OLED Black must use genuinely black primary background surfaces where appropriate, rather than simply using dark grey.
+
+### Dynamic colour
+
+Optionally support Android wallpaper-derived dynamic colour schemes on compatible devices.
+
+Dynamic colour must not be mandatory.
+
+### Theme generation
+
+Use proper colour generation and semantic mapping.
+
+Never choose foreground text colours independently without checking readability.
+
+Respect minimum contrast requirements for normal and large text.
+
+---
+
+# 9. APP CUSTOMIZATION
+
+Customization is not a small decorative feature. It is an important product feature.
+
+Users should be able to customize more than colours.
+
+Provide:
+
+- Interface style.
+- Colour theme.
+- Light/dark/system mode.
+- App icon where supported.
+- Typography selection.
+- Font size.
+- Interface density.
+- Corner roundness where appropriate.
+- Animation intensity.
+- Haptic feedback.
+- Sound feedback.
+- Dashboard layout.
+- Tool ordering.
+- Category ordering.
+- Favourite shortcuts.
+- Visible and hidden tools.
+- Home-screen card arrangement.
+
+Preserve appearance and layout preferences after restarting the application.
+
+Allow restoring the default layout.
+
+Never allow customization to make essential navigation completely inaccessible.
+
+---
+
+# 10. TECHNICAL ARCHITECTURE
+
+Build the application using a maintainable architecture.
+
+Recommended structure:
+
+- Presentation layer.
+- Domain layer.
+- Data layer.
+- Core application layer.
+- Feature modules or clearly separated feature packages.
+
+Use MVVM or an equivalent clearly documented architecture.
+
+Implement unidirectional data flow where appropriate.
+
+Use:
+
+- Jetpack Compose for UI.
+- Material 3 for foundational components.
+- Kotlin Coroutines for asynchronous operations.
+- StateFlow or other suitable observable state.
+- DataStore for preferences.
+- Room for structured local data where needed.
+- Navigation Compose for screen navigation.
+- WorkManager only where genuine deferred work is required.
+- Android Photo Picker and Storage Access Framework for user-selected files.
+
+Do not put the entire application into one enormous Kotlin file.
+
+Separate tools logically.
+
+Each tool should have a clear boundary between:
+
+- UI.
+- Calculation or processing logic.
+- Input validation.
+- State management.
+- Storage, if required.
+- Platform integrations.
+
+Prefer shared utilities for common functionality without making features tightly coupled.
+
+The random generator must not directly manipulate the password generator's state, for example.
+
+## 10.1 Performance
+
+The application should:
+
+- Start quickly.
+- Avoid unnecessary startup initialization.
+- Avoid loading every tool implementation simultaneously.
+- Use lazy loading for large lists.
+- Avoid blocking the main thread.
+- Process large documents and images using appropriate background dispatchers.
+- Manage memory carefully.
+- Release sensors and microphone resources when features stop.
+- Handle configuration changes.
+- Avoid unnecessary battery consumption.
+
+## 10.2 Android version compatibility
+
+Choose a reasonable minimum SDK and target the current officially supported Android SDK.
+
+Document compatibility decisions.
+
+Use platform feature detection.
+
+Never assume that all Android phones have:
+
+- Magnetometers.
+- Gyroscopes.
+- Flashlights.
+- Advanced camera features.
+- Identical screen refresh rates.
+- Identical GPU capabilities.
+- The same supported image formats.
+
+Every hardware-dependent utility needs a proper fallback or a clear unavailable state.
+
+---
+
+# 11. STORAGE, PERMISSIONS AND PRIVACY
+
+Use Android's native storage systems.
+
+Prefer:
+
+- Photo Picker.
+- Storage Access Framework.
+- Content URIs.
+- Scoped storage.
+
+Avoid requesting broad storage permissions unnecessarily.
+
+Permissions must be requested contextually.
+
+Examples:
+
+- Microphone permission for the sound-level detector.
+- Camera-related permission for flashlight hardware access when required.
+- Camera permission for QR scanning.
+- Notification permission where Android requires it.
+- Location permission only when a genuinely location-dependent feature explicitly needs it.
+
+Do not request all permissions during the first application launch.
+
+Do not silently enable location tracking.
+
+### Local storage
+
+Persist:
+
+- Favourite tools.
+- Recently used tools.
+- Themes.
+- Styles.
+- Tool preferences.
+- Timer presets.
+- Saved palettes.
+- Saved random generator configurations.
+- Other user-selected preferences.
+
+Store only information necessary for application functionality.
+
+Provide controls to clear history and locally stored application information.
+
+---
+
+# 12. DESIGN AND INTERACTION QUALITY
+
+Every tool must be understandable without reading a manual.
+
+Use:
+
+- Clear labels.
+- Sensible default values.
+- Descriptive empty states.
+- Input validation.
+- Helpful error messages.
+- Copy buttons.
+- Reset controls.
+- Appropriate previews.
+- Confirmation for destructive operations.
+- Small, purposeful animations.
+
+Do not use animations merely for decoration.
+
+Prioritize accessibility:
+
+- Screen-reader support.
+- Proper content descriptions.
+- Large touch targets.
+- Scalable text.
+- Keyboard support where useful.
+- Strong focus indicators.
+- Colour contrast.
+- Reduced-motion support.
+
+The application should look and feel native to Android.
+
+---
+
+# 13. TESTING REQUIREMENTS
+
+Testing is mandatory.
+
+Do not consider a feature complete merely because its screen opens.
+
+## Unit testing
+
+Test:
+
+- Mathematical formulas.
+- Percentage calculations.
+- EMI calculations.
+- Interest calculations.
+- Unit conversion accuracy.
+- Currency calculations.
+- Age calculations.
+- Date differences.
+- Encoding/decoding.
+- Random distribution logic.
+- Password character selection.
+- Text transformations.
+- Colour conversions.
+- Hash generation.
+- Document comparison.
+- Image dimension calculations.
+
+## UI testing
+
+Test:
+
+- Navigation.
+- Inputs.
+- Buttons.
+- Copy operations.
+- Theme switching.
+- Style switching.
+- Persistence.
+- File selection.
+- Empty states.
+- Error states.
+- Permission denial.
+
+## Device testing
+
+Test on:
+
+- Small screens.
+- Large screens.
+- Different screen densities.
+- Different Android versions.
+- Light mode.
+- Dark mode.
+- OLED mode.
+- Devices without individual sensors where practical.
+
+## Performance testing
+
+Test:
+
+- Startup.
+- Search speed.
+- Large text input.
+- Large PDF processing.
+- Large image processing.
+- Memory use.
+- Background timers.
+- Sensor lifecycle management.
+
+## Important accuracy tests
+
+For calculator tools, create known test cases and compare results against independently calculated expected answers.
+
+For encoders and decoders, verify round-trip correctness.
+
+For hashes, compare against known test vectors.
+
+For timers, test backgrounding, device sleep and application restoration.
+
+For document duplicate detection, test genuinely identical documents, different file containers with matching extracted text, and near-identical documents.
+
+For biased dice and coin modes, test that the configured probability distribution actually affects the distribution of results.
+
+---
+
+# 14. DEVELOPMENT WORKFLOW
+
+This is a large project. Develop it in properly tested stages.
+
+Do not attempt to generate every feature in one enormous untested code dump.
+
+Follow this implementation sequence.
+
+### Phase 1: Project Foundation
+
+- Create the Android project.
+- Configure Gradle.
+- Establish the Kotlin architecture.
+- Implement navigation.
+- Implement dashboard.
+- Implement tool search.
+- Implement settings.
+- Implement DataStore preferences.
+- Implement the style and theme architecture.
+- Verify that the application builds and runs.
+
+### Phase 2: Core Calculators
+
+Implement:
+
+- Standard calculator.
+- Percentage calculator.
+- Unit converter.
+- Discount calculator.
+- Tip calculator.
+- Age calculator.
+- Date difference calculator.
+- Currency converter.
+- Unit price comparator.
+
+Write and test the calculation logic separately.
+
+### Phase 3: Text Utilities
+
+Implement all primary text tools.
+
+Test Unicode handling, copying, transformations and input validation.
+
+### Phase 4: Image and Document Utilities
+
+Implement image selection, compression, resizing, conversion, cropping, Base64 and document duplicate detection.
+
+Test large files and memory use.
+
+### Phase 5: Generators and Encoders
+
+Implement dice, coin, number, password, username, team, decision, encoding and decoding tools.
+
+### Phase 6: Financial Utilities
+
+Implement loan, EMI, savings, interest and tax calculators.
+
+### Phase 7: Colour and Design Utilities
+
+Implement the colour picker, palette generators and gradient designer.
+
+### Phase 8: Sensor and Productivity Utilities
+
+Implement compass, level, sound measurement, flashlight, ruler, timers, Pomodoro and HIIT.
+
+### Phase 9: Hardware and QR Utilities
+
+Implement QR generation, device information, hashes, checksums and other hardware-related features.
+
+### Phase 10: Additional 50 Utilities
+
+Implement the additional utilities in organized batches.
+
+Do not leave them as empty cards.
+
+### Phase 11: Visual Customization
+
+Complete all 50 interface styles and 30+ colour themes.
+
+Verify that styles and themes can be combined independently.
+
+### Phase 12: Final Verification
+
+- Run all tests.
+- Check all navigation.
+- Verify permissions.
+- Fix crashes.
+- Fix layout problems.
+- Test offline behaviour.
+- Check performance.
+- Build release APK/AAB.
+- Document the completed functionality.
+
+At the end of each phase, provide:
+
+1. Completed functionality.
+2. Files created or modified.
+3. Tests executed.
+4. Test results.
+5. Known limitations.
+6. Remaining implementation work.
+
+Do not proceed by repeatedly replacing working functionality with unfinished placeholders.
+
+---
+
+# 15. DELIVERABLES
+
+The completed project must include:
+
+1. Full Android Studio project.
+2. Kotlin source code.
+3. Jetpack Compose screens.
+4. Material 3 implementation.
+5. Complete application architecture.
+6. All required dependencies.
+7. Gradle configuration.
+8. App icons.
+9. Required application resources.
+10. Local datasets for supported generators.
+11. Unit tests.
+12. UI tests.
+13. README documentation.
+14. Build instructions.
+15. Permission documentation.
+16. Dependency documentation.
+17. Release APK.
+18. AAB build configuration.
+
+Provide a clear list of implemented tools and identify anything that is genuinely unsupported.
+
+Do not describe unfinished functionality as completed.
+
+---
+
+# 16. ABOUT PAGE AND CREDITS
+
+Create a proper About screen.
+
+Include:
+
+**Application name:** [APP_NAME]
+
+**Description:** A comprehensive collection of everyday calculators, converters, generators, text utilities, image tools and productivity features.
+
+**Credits:**
+
+Made by **cuntfucker**
+
+Concept and product direction: **cuntfucker**
+
+AI assistance:
+- ChatGPT (OpenAI)
+- Gemini 4 Hydrogen
+
+Also display:
+
+- Application version.
+- Build number.
+- Android compatibility.
+- Open-source libraries and their licenses.
+- Privacy information.
+- Acknowledgements.
+
+Keep the credits visible but do not make them intrusive.
+
+---
+
+# 17. FINAL NON-NEGOTIABLE REQUIREMENTS
+
+Before declaring the project finished, verify all the following:
+
+- [ ] The application is a native Kotlin Android application.
+- [ ] Jetpack Compose is used for the interface.
+- [ ] Material 3 is the underlying Android design foundation.
+- [ ] All 52 primary tools are implemented.
+- [ ] At least 50 additional utilities are implemented.
+- [ ] There are at least 50 genuinely distinct interface styles.
+- [ ] There are at least 30 fully implemented colour themes.
+- [ ] Interface styles and colour themes are independent.
+- [ ] The user can combine any supported style with any supported theme.
+- [ ] Preferences survive application restarts.
+- [ ] The application works offline wherever possible.
+- [ ] Currency tools support cached and manually entered rates.
+- [ ] No unnecessary permissions are requested.
+- [ ] User files are processed locally.
+- [ ] Calculations are mathematically correct.
+- [ ] Document duplicate detection compares whole documents, not repeated lines or phrases.
+- [ ] Biased random modes are explicitly identified.
+- [ ] Hardware limitations are handled gracefully.
+- [ ] Timers remain accurate in the background.
+- [ ] All visible buttons perform real actions.
+- [ ] No tool is represented as complete when it is only a mock-up.
+- [ ] The application builds successfully.
+- [ ] Tests pass.
+- [ ] The release build can be installed on a real Android device.
+
+**MOST IMPORTANT INSTRUCTION:**
+
+Do not sacrifice functionality for appearance, and do not sacrifice customization for development convenience.
+
+The goal is to build an exceptionally useful, highly customizable Android utility application with genuine functionality across its entire collection of tools.
+
+Build a coherent product, not a collection of unfinished demonstrations.

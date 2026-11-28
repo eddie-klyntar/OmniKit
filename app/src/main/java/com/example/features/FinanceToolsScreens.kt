@@ -1,0 +1,300 @@
+package com.example.features
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import com.example.core.design.LocalSemanticColors
+import com.example.core.design.OmniCard
+import com.example.core.design.OmniCopyRow
+import com.example.core.design.OmniSectionHeader
+import com.example.domain.CalculatorEngine
+import com.example.domain.MathStatsFinanceEngine
+
+@Composable
+fun LoanEmiScreen() {
+  var principalStr by remember { mutableStateOf("500000") }
+  var rateStr by remember { mutableStateOf("8.5") }
+  var monthsStr by remember { mutableStateOf("60") }
+  var prepayStr by remember { mutableStateOf("0") }
+  var paymentsPerYear by remember { mutableIntStateOf(12) }
+  var useFlatRate by remember { mutableStateOf(false) }
+
+  val p = principalStr.toDoubleOrNull() ?: 0.0
+  val r = rateStr.toDoubleOrNull() ?: 0.0
+  val m = (monthsStr.toIntOrNull() ?: 12).coerceIn(1, 600)
+  val pre = prepayStr.toDoubleOrNull() ?: 0.0
+
+  val res = remember(p, r, m, pre, paymentsPerYear, useFlatRate) {
+    if (useFlatRate) MathStatsFinanceEngine.calculateFlatRateLoan(p, r, m / 12.0, paymentsPerYear)
+    else MathStatsFinanceEngine.calculateReducingBalanceLoan(p, r, m, paymentsPerYear, pre)
+  }
+
+  Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    OmniCard {
+      OutlinedTextField(value = principalStr, onValueChange = { principalStr = it }, label = { Text("Loan Principal") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.fillMaxWidth())
+      Spacer(Modifier.height(8.dp))
+      Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        OutlinedTextField(value = rateStr, onValueChange = { rateStr = it }, label = { Text("Annual Interest (%)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.weight(1f))
+        OutlinedTextField(value = monthsStr, onValueChange = { monthsStr = it }, label = { Text("Duration (Months)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.weight(1f))
+      }
+      Spacer(Modifier.height(8.dp))
+      Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        FilterChip(selected = paymentsPerYear == 12, onClick = { paymentsPerYear = 12 }, label = { Text("Monthly") })
+        FilterChip(selected = paymentsPerYear == 4, onClick = { paymentsPerYear = 4 }, label = { Text("Quarterly") })
+        FilterChip(selected = paymentsPerYear == 1, onClick = { paymentsPerYear = 1 }, label = { Text("Yearly") })
+      }
+      Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+        Text("Flat-rate calculation (instead of reducing-balance)")
+        Switch(checked = useFlatRate, onCheckedChange = { useFlatRate = it })
+      }
+      if (!useFlatRate) {
+        OutlinedTextField(value = prepayStr, onValueChange = { prepayStr = it }, label = { Text("Extra Prepayment per Period") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.fillMaxWidth())
+      }
+    }
+
+    OmniCard {
+      Text(if (useFlatRate) "Flat-Rate Periodic Payment" else "Reducing-Balance EMI", style = MaterialTheme.typography.labelMedium)
+      Text(CalculatorEngine.formatNumber(res.emi, 2), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+      Spacer(Modifier.height(8.dp))
+      OmniCopyRow("Total Interest", CalculatorEngine.formatNumber(res.totalInterest, 2))
+      Spacer(Modifier.height(6.dp))
+      OmniCopyRow("Total Payment (Principal + Interest)", CalculatorEngine.formatNumber(res.totalPayment, 2))
+      if (res.totalPayment > 0) {
+        val principalRatio = (p / res.totalPayment).toFloat().coerceIn(0f, 1f)
+        Spacer(Modifier.height(8.dp))
+        Text("Principal vs Interest Share (${(principalRatio * 100).toInt()}% / ${100 - (principalRatio * 100).toInt()}%)", style = MaterialTheme.typography.bodySmall)
+        LinearProgressIndicator(progress = { principalRatio }, modifier = Modifier.fillMaxWidth())
+      }
+    }
+
+    if (res.schedule.isNotEmpty()) {
+      OmniCard {
+        OmniSectionHeader("Amortization Schedule (First 24 Periods)")
+        res.schedule.take(24).forEach { row ->
+          Row(modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text("#${row.period}", style = MaterialTheme.typography.bodySmall)
+            Text("P: ${CalculatorEngine.formatNumber(row.principalPaid, 0)}", style = MaterialTheme.typography.bodySmall)
+            Text("I: ${CalculatorEngine.formatNumber(row.interestPaid, 0)}", style = MaterialTheme.typography.bodySmall)
+            Text("Bal: ${CalculatorEngine.formatNumber(row.remainingBalance, 0)}", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
+          }
+        }
+      }
+    }
+  }
+}
+
+@Composable
+fun SavingsGoalScreen() {
+  var targetStr by remember { mutableStateOf("100000") }
+  var currentStr by remember { mutableStateOf("25000") }
+  var contribStr by remember { mutableStateOf("3500") }
+  var contribFreq by remember { mutableIntStateOf(12) } // 52 weekly, 12 monthly, 1 yearly
+  var rateStr by remember { mutableStateOf("6.0") }
+  var targetMonthsStr by remember { mutableStateOf("18") }
+
+  val target = targetStr.toDoubleOrNull() ?: 0.0
+  val current = currentStr.toDoubleOrNull() ?: 0.0
+  val monthlyEq = (contribStr.toDoubleOrNull() ?: 0.0) * contribFreq / 12.0
+  val rate = rateStr.toDoubleOrNull() ?: 0.0
+  val tMonths = targetMonthsStr.toIntOrNull() ?: 12
+
+  val res = remember(target, current, monthlyEq, rate, tMonths) {
+    MathStatsFinanceEngine.calculateSavingsGoal(target, current, monthlyEq, rate, tMonths)
+  }
+
+  Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    OmniCard {
+      OutlinedTextField(value = targetStr, onValueChange = { targetStr = it }, label = { Text("Target Amount") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.fillMaxWidth())
+      Spacer(Modifier.height(8.dp))
+      OutlinedTextField(value = currentStr, onValueChange = { currentStr = it }, label = { Text("Current Savings") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.fillMaxWidth())
+      Spacer(Modifier.height(8.dp))
+      OutlinedTextField(value = contribStr, onValueChange = { contribStr = it }, label = { Text("Periodic Contribution") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.fillMaxWidth())
+      Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        FilterChip(selected = contribFreq == 52, onClick = { contribFreq = 52 }, label = { Text("Weekly") })
+        FilterChip(selected = contribFreq == 12, onClick = { contribFreq = 12 }, label = { Text("Monthly") })
+        FilterChip(selected = contribFreq == 1, onClick = { contribFreq = 1 }, label = { Text("Yearly") })
+      }
+      Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        OutlinedTextField(value = rateStr, onValueChange = { rateStr = it }, label = { Text("Annual Interest (%)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.weight(1f))
+        OutlinedTextField(value = targetMonthsStr, onValueChange = { targetMonthsStr = it }, label = { Text("Target Months") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.weight(1f))
+      }
+    }
+    OmniCard {
+      Text("Progress: ${"%.1f".format(res.progressPercent)}%", fontWeight = FontWeight.Bold)
+      LinearProgressIndicator(progress = { (res.progressPercent / 100.0).toFloat() }, modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp))
+      OmniCopyRow("Remaining Amount", CalculatorEngine.formatNumber(res.remainingAmount, 2))
+      Spacer(Modifier.height(6.dp))
+      OmniCopyRow("Estimated Time to Goal", if (res.monthsToGoal >= 1200) "100+ years" else "${res.monthsToGoal} months")
+      Spacer(Modifier.height(6.dp))
+      OmniCopyRow("Estimated Interest Earned", CalculatorEngine.formatNumber(res.totalInterestEarned, 2))
+      Spacer(Modifier.height(6.dp))
+      OmniCopyRow("Required Monthly for $tMonths-mo Target", CalculatorEngine.formatNumber(res.requiredMonthlyForTargetMonths, 2))
+    }
+  }
+}
+
+@Composable
+fun InterestCalculatorScreen() {
+  val cs = MaterialTheme.colorScheme
+  val sem = LocalSemanticColors.current
+  var principalStr by remember { mutableStateOf("10000") }
+  var rateStr by remember { mutableStateOf("7.5") }
+  var yearsStr by remember { mutableStateOf("10") }
+  var monthlyContribStr by remember { mutableStateOf("200") }
+  var isCompound by remember { mutableStateOf(true) }
+  var compFreq by remember { mutableIntStateOf(12) }
+
+  val res = remember(principalStr, rateStr, yearsStr, monthlyContribStr, isCompound, compFreq) {
+    MathStatsFinanceEngine.calculateInterest(
+      principal = principalStr.toDoubleOrNull() ?: 0.0,
+      annualRatePercent = rateStr.toDoubleOrNull() ?: 0.0,
+      years = yearsStr.toIntOrNull() ?: 1,
+      isCompound = isCompound,
+      compoundsPerYear = compFreq,
+      monthlyContribution = monthlyContribStr.toDoubleOrNull() ?: 0.0,
+    )
+  }
+
+  Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    OmniCard {
+      Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        FilterChip(selected = isCompound, onClick = { isCompound = true }, label = { Text("Compound Interest") })
+        FilterChip(selected = !isCompound, onClick = { isCompound = false }, label = { Text("Simple Interest") })
+      }
+      OutlinedTextField(value = principalStr, onValueChange = { principalStr = it }, label = { Text("Initial Principal") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.fillMaxWidth())
+      Spacer(Modifier.height(8.dp))
+      Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        OutlinedTextField(value = rateStr, onValueChange = { rateStr = it }, label = { Text("Annual Rate (%)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.weight(1f))
+        OutlinedTextField(value = yearsStr, onValueChange = { yearsStr = it }, label = { Text("Years") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.weight(1f))
+      }
+      Spacer(Modifier.height(8.dp))
+      OutlinedTextField(value = monthlyContribStr, onValueChange = { monthlyContribStr = it }, label = { Text("Monthly Contribution") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.fillMaxWidth())
+      if (isCompound) {
+        Spacer(Modifier.height(6.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+          listOf(1 to "Annual", 4 to "Quarterly", 12 to "Monthly", 365 to "Daily").forEach { (f, lbl) ->
+            FilterChip(selected = compFreq == f, onClick = { compFreq = f }, label = { Text(lbl) })
+          }
+        }
+      }
+    }
+
+    OmniCard {
+      OmniCopyRow("Final Balance", CalculatorEngine.formatNumber(res.finalAmount, 2))
+      Spacer(Modifier.height(6.dp))
+      OmniCopyRow("Total Contributions", CalculatorEngine.formatNumber(res.totalContributions, 2))
+      Spacer(Modifier.height(6.dp))
+      OmniCopyRow("Total Interest Earned", CalculatorEngine.formatNumber(res.totalInterest, 2))
+      if (res.points.size >= 2) {
+        Spacer(Modifier.height(10.dp))
+        Text("Growth Chart (Balance vs Contributions)", style = MaterialTheme.typography.labelMedium)
+        Canvas(modifier = Modifier.fillMaxWidth().height(150.dp).padding(top = 8.dp)) {
+          val maxVal = res.points.maxOf { it.balance }.coerceAtLeast(1.0).toFloat()
+          val stepX = size.width / (res.points.size - 1).coerceAtLeast(1)
+          val balPath = Path()
+          val priPath = Path()
+          res.points.forEachIndexed { idx, pt ->
+            val x = idx * stepX
+            val yBal = size.height - (pt.balance.toFloat() / maxVal) * size.height
+            val yPri = size.height - (pt.principalTotal.toFloat() / maxVal) * size.height
+            if (idx == 0) { balPath.moveTo(x, yBal); priPath.moveTo(x, yPri) }
+            else { balPath.lineTo(x, yBal); priPath.lineTo(x, yPri) }
+          }
+          drawPath(priPath, color = sem.info, style = Stroke(width = 3.dp.toPx()))
+          drawPath(balPath, color = cs.primary, style = Stroke(width = 4.dp.toPx()))
+        }
+      }
+    }
+  }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun TaxCalculatorScreen() {
+  var amountStr by remember { mutableStateOf("1000") }
+  var isInclusive by remember { mutableStateOf(false) }
+  var splitGst by remember { mutableStateOf(true) }
+  var rateStr by remember { mutableStateOf("18") }
+  var comp1Name by remember { mutableStateOf("CGST") }
+  var comp2Name by remember { mutableStateOf("SGST") }
+
+  val rate = rateStr.toDoubleOrNull() ?: 0.0
+  val components = if (splitGst) {
+    listOf(comp1Name to rate / 2.0, comp2Name to rate / 2.0)
+  } else {
+    listOf("Tax" to rate)
+  }
+  val res = MathStatsFinanceEngine.calculateTax(amountStr.toDoubleOrNull() ?: 0.0, isInclusive, components)
+
+  Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    OmniCard {
+      Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        FilterChip(selected = !isInclusive, onClick = { isInclusive = false }, label = { Text("Add Tax (+)") })
+        FilterChip(selected = isInclusive, onClick = { isInclusive = true }, label = { Text("Remove Tax (Reverse)") })
+      }
+      OutlinedTextField(value = amountStr, onValueChange = { amountStr = it }, label = { Text(if (isInclusive) "Tax-Inclusive Amount" else "Pre-Tax Amount") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.fillMaxWidth())
+      Spacer(Modifier.height(8.dp))
+      OutlinedTextField(value = rateStr, onValueChange = { rateStr = it }, label = { Text("Editable Tax Rate (%)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.fillMaxWidth())
+      Spacer(Modifier.height(6.dp))
+      FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        listOf("5", "12", "18", "28", "10", "20").forEach { p ->
+          FilterChip(selected = rateStr == p, onClick = { rateStr = p }, label = { Text("$p%") })
+        }
+      }
+      Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+        Text("Split into 2 components (e.g., CGST + SGST)")
+        Switch(checked = splitGst, onCheckedChange = { splitGst = it })
+      }
+      if (splitGst) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+          OutlinedTextField(value = comp1Name, onValueChange = { comp1Name = it }, label = { Text("Part 1") }, modifier = Modifier.weight(1f))
+          OutlinedTextField(value = comp2Name, onValueChange = { comp2Name = it }, label = { Text("Part 2") }, modifier = Modifier.weight(1f))
+        }
+      }
+    }
+    OmniCard {
+      OmniCopyRow("Pre-Tax (Net) Amount", CalculatorEngine.formatNumber(res.netAmount, 2))
+      Spacer(Modifier.height(6.dp))
+      res.componentBreakdown.forEach { (name, amt) ->
+        OmniCopyRow("$name", CalculatorEngine.formatNumber(amt, 2))
+        Spacer(Modifier.height(4.dp))
+      }
+      OmniCopyRow("Total Tax", CalculatorEngine.formatNumber(res.taxAmount, 2))
+      Spacer(Modifier.height(6.dp))
+      OmniCopyRow("Final Gross Price", CalculatorEngine.formatNumber(res.grossAmount, 2))
+      Spacer(Modifier.height(8.dp))
+      Text("For estimation only; not an official tax filing or legal compliance tool.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+  }
+}

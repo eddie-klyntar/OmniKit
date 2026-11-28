@@ -1,0 +1,6 @@
+{
+  "name": "OmniKit",
+  "description": "Offline-first Android all-in-one utility suite with 100+ calculators, converters, text, document, image, colour, sensor, QR, and productivity tools, plus 50 interface styles and 32 colour themes.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
