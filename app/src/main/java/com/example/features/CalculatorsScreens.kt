@@ -50,7 +50,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.core.design.BarDatum
+import com.example.core.design.LocalResolvedPersonalization
 import com.example.core.design.LocalSemanticColors
+import com.example.core.design.LocalTypographyConfig
 import com.example.core.design.OmniAnimatedResultText
 import com.example.core.design.OmniBannerCard
 import com.example.core.design.OmniBannerKind
@@ -75,9 +77,14 @@ import java.time.LocalTime
 fun StandardCalculatorScreen(vm: MainViewModel) {
   val context = LocalContext.current
   val prefs by vm.prefs.collectAsStateWithLifecycle()
+  val resolved = LocalResolvedPersonalization.current
+  val calcPreset = resolved.toolPresets.calculator
+  val typoCfg = LocalTypographyConfig.current
+  val resultOverride = resolved.componentOverride("standard_calculator", "calc_result_card")
+  val precisionOverride = resolved.componentOverride("standard_calculator", "calc_precision_bar")
   val history by vm.calcHistory.collectAsStateWithLifecycle()
   var expr by remember { mutableStateOf("") }
-  var scientific by remember { mutableStateOf(false) }
+  var scientific by remember(calcPreset.showScientificByDefault) { mutableStateOf(calcPreset.showScientificByDefault) }
   var useDegrees by remember { mutableStateOf(true) }
   var showHistory by remember { mutableStateOf(false) }
   var fullPrecisionDisplay by remember { mutableStateOf(false) }
@@ -93,8 +100,8 @@ fun StandardCalculatorScreen(vm: MainViewModel) {
   Column(
     modifier = Modifier
       .fillMaxSize()
-      .padding(16.dp),
-    verticalArrangement = Arrangement.spacedBy(10.dp),
+      .padding(resolved.effectiveDensity.screenMarginDp.dp),
+    verticalArrangement = Arrangement.spacedBy((10f * calcPreset.keypadSize.scale).dp),
   ) {
     Row(
       modifier = Modifier.fillMaxWidth(),
@@ -135,26 +142,36 @@ fun StandardCalculatorScreen(vm: MainViewModel) {
       }
     }
 
-    OmniCard {
-      Column(modifier = Modifier.fillMaxWidth(), horizontalAlignment = Alignment.End) {
+    val resultScale = calcPreset.resultSize.scale * (resultOverride?.typographyScale ?: 1f)
+    val alignEnd = typoCfg.numericalRightAlign
+    OmniCard(componentOverride = resultOverride) {
+      Column(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalAlignment = if (alignEnd) Alignment.End else Alignment.Start,
+      ) {
         Text(
           text = expr.ifBlank { "0" },
-          style = OmniTextStyles.tabularTitle(MaterialTheme.typography.titleLarge),
+          style = OmniTextStyles.tabularTitle(MaterialTheme.typography.titleLarge).let {
+            it.copy(fontSize = it.fontSize * resultScale)
+          },
           color = MaterialTheme.colorScheme.onSurfaceVariant,
-          textAlign = TextAlign.End,
+          textAlign = if (alignEnd) TextAlign.End else TextAlign.Start,
         )
         Spacer(Modifier.height(6.dp))
         val activeNum = finalOutput?.numericValue ?: livePreview?.numericValue
         val displayVal = if (activeNum != null) CalculatorEngine.formatNumber(activeNum, displayDecimals) else "0"
         Text(
           text = errorMsg ?: displayVal,
-          style = OmniTextStyles.tabularDisplay(MaterialTheme.typography.displayMedium),
+          style = OmniTextStyles.tabularDisplay(MaterialTheme.typography.displayMedium).let {
+            it.copy(fontSize = it.fontSize * resultScale)
+          },
           color = if (errorMsg != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
-          textAlign = TextAlign.End,
+          textAlign = if (alignEnd) TextAlign.End else TextAlign.Start,
           modifier = Modifier.testTag("calc_result_text"),
         )
         val full = finalOutput?.fullPrecision ?: livePreview?.fullPrecision
-        if (full != null) {
+        val showPrecision = calcPreset.showFullPrecisionRow && (precisionOverride?.visible != false)
+        if (full != null && showPrecision) {
           Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
               "Full ($full)",
@@ -272,7 +289,10 @@ fun StandardCalculatorScreen(vm: MainViewModel) {
             row.forEach { key ->
               val isEquals = key == "="
               val isOperator = key in setOf("÷", "×", "−", "+", "%")
-              val modifier = Modifier.weight(1f).fillMaxSize().testTag("calc_key_$key")
+              val modifier = Modifier
+                .weight(if (isEquals && calcPreset.emphasizeEqualsButton) 1.15f else 1f)
+                .fillMaxSize()
+                .testTag("calc_key_$key")
               if (isEquals) {
                 OmniButton(
                   onClick = {

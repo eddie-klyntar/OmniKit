@@ -63,6 +63,9 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.unit.dp
+import com.example.core.design.LocalResolvedPersonalization
+import com.example.core.design.OmniCard
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -100,6 +103,10 @@ import kotlin.random.Random
 @Composable
 fun ColorPickerScreen() {
   val motion = rememberOmniMotion()
+  val resolved = LocalResolvedPersonalization.current
+  val colorPreset = resolved.toolPresets.color
+  val wheelOverride = resolved.componentOverride("color_picker", "color_wheel_panel")
+  val hexStripOverride = resolved.componentOverride("color_picker", "color_hex_strip")
   var hue by remember { mutableFloatStateOf(255f) }
   var sat by remember { mutableFloatStateOf(0.70f) }
   var value by remember { mutableFloatStateOf(0.85f) }
@@ -127,8 +134,14 @@ fun ColorPickerScreen() {
     recent = (listOf(c) + recent).distinct().take(8)
   }
 
-  Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-    OmniCard {
+  Column(
+    modifier = Modifier
+      .fillMaxSize()
+      .verticalScroll(rememberScrollState())
+      .padding(resolved.effectiveDensity.screenMarginDp.dp),
+    verticalArrangement = Arrangement.spacedBy(resolved.effectiveDensity.sectionGapDp.dp),
+  ) {
+    OmniCard(componentOverride = wheelOverride) {
       Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Box(
           modifier = Modifier.size(64.dp).clip(RoundedCornerShape(14.dp)).background(animatedPreview).border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(14.dp)),
@@ -145,10 +158,11 @@ fun ColorPickerScreen() {
         }
       }
       Spacer(Modifier.height(12.dp))
+      val wheelDp = (210f * colorPreset.wheelSize.scale * (wheelOverride?.size?.scale ?: 1f)).coerceIn(148f, 290f).dp
       Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
         Canvas(
           modifier = Modifier
-            .size(210.dp)
+            .size(wheelDp)
             .pointerInput(Unit) {
               detectTapGestures { pos ->
                 val cx = size.width / 2f
@@ -208,14 +222,16 @@ fun ColorPickerScreen() {
       )
     }
 
-    OmniCard {
-      OmniCopyRow("HEX", hex, isMonospace = true)
-      Spacer(Modifier.height(6.dp))
-      OmniCopyRow("RGB", "rgb($r, $g, $b)", isMonospace = true)
-      Spacer(Modifier.height(6.dp))
-      OmniCopyRow("HSL", "hsl(${hslH.roundToInt()}°, ${(hslS * 100).roundToInt()}%, ${(hslL * 100).roundToInt()}%)", isMonospace = true)
-      Spacer(Modifier.height(6.dp))
-      OmniCopyRow("HSV", "hsv(${hue.roundToInt()}°, ${(sat * 100).roundToInt()}%, ${(value * 100).roundToInt()}%)", isMonospace = true)
+    if (colorPreset.showHexPanel) {
+      OmniCard(componentOverride = hexStripOverride) {
+        OmniCopyRow("HEX", hex, isMonospace = true)
+        Spacer(Modifier.height(6.dp))
+        OmniCopyRow("RGB", "rgb($r, $g, $b)", isMonospace = true)
+        Spacer(Modifier.height(6.dp))
+        OmniCopyRow("HSL", "hsl(${hslH.roundToInt()}°, ${(hslS * 100).roundToInt()}%, ${(hslL * 100).roundToInt()}%)", isMonospace = true)
+        Spacer(Modifier.height(6.dp))
+        OmniCopyRow("HSV", "hsv(${hue.roundToInt()}°, ${(sat * 100).roundToInt()}%, ${(value * 100).roundToInt()}%)", isMonospace = true)
+      }
     }
 
     OmniCard {

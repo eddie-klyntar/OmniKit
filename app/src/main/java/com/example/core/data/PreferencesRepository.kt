@@ -20,7 +20,7 @@ import com.example.core.design.ThemeMode
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
-private val Context.omniDataStore: DataStore<Preferences> by preferencesDataStore(name = "omnikit_prefs")
+internal val Context.omniDataStore: DataStore<Preferences> by preferencesDataStore(name = "omnikit_prefs")
 
 enum class DashboardSection(val id: String, val label: String) {
   QUICK_SHORTCUTS("quick_shortcuts", "Quick Shortcuts"),

@@ -43,6 +43,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.example.core.design.LocalResolvedPersonalization
 import com.example.core.design.LocalSemanticColors
 import com.example.core.design.OmniBannerCard
 import com.example.core.design.OmniBannerKind
@@ -89,6 +91,10 @@ private fun rememberTextFileSaver(): (suggestedFileName: String, content: String
 @Composable
 fun WordCounterScreen() {
   val context = LocalContext.current
+  val resolved = LocalResolvedPersonalization.current
+  val textPreset = resolved.toolPresets.text
+  val inputOverride = resolved.componentOverride("word_counter", "tool_input_section")
+  val resultOverride = resolved.componentOverride("word_counter", "tool_result_card")
   val exportTextFile = rememberTextFileSaver()
   var text by remember { mutableStateOf("OmniKit processes all text locally on your device for instant privacy-first statistics.") }
   val stats = remember(text) { TextEngine.analyzeStats(text) }
@@ -108,15 +114,23 @@ fun WordCounterScreen() {
   }
 
   Column(
-    modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
-    verticalArrangement = Arrangement.spacedBy(12.dp),
+    modifier = Modifier
+      .fillMaxSize()
+      .verticalScroll(rememberScrollState())
+      .padding(resolved.effectiveDensity.screenMarginDp.dp),
+    verticalArrangement = Arrangement.spacedBy(resolved.effectiveDensity.sectionGapDp.dp),
   ) {
-    OmniCard {
+    OmniCard(componentOverride = inputOverride) {
+      val baseBody = MaterialTheme.typography.bodyLarge
       OutlinedTextField(
         value = text,
         onValueChange = { text = it },
         label = { Text("Enter or paste text") },
         minLines = 5,
+        textStyle = baseBody.copy(
+          fontSize = baseBody.fontSize * textPreset.editorFontScale,
+          lineHeight = (20f * textPreset.editorFontScale * textPreset.lineSpacingMultiplier).sp,
+        ),
         modifier = Modifier.fillMaxWidth(),
       )
       Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
@@ -127,24 +141,26 @@ fun WordCounterScreen() {
         TextButton(onClick = { text = "" }) { Text("Clear") }
       }
     }
-    OmniCard {
-      OmniCopyRow("Words", stats.words.toString(), isMonospace = true)
-      Spacer(Modifier.height(6.dp))
-      OmniCopyRow("Characters (with spaces)", stats.charsWithSpaces.toString(), isMonospace = true)
-      Spacer(Modifier.height(6.dp))
-      OmniCopyRow("Characters (no spaces)", stats.charsWithoutSpaces.toString(), isMonospace = true)
-      Spacer(Modifier.height(6.dp))
-      OmniCopyRow("Sentences", stats.sentences.toString(), isMonospace = true)
-      Spacer(Modifier.height(6.dp))
-      OmniCopyRow("Paragraphs", stats.paragraphs.toString(), isMonospace = true)
-      Spacer(Modifier.height(6.dp))
-      OmniCopyRow("Lines", stats.lines.toString(), isMonospace = true)
-      Spacer(Modifier.height(6.dp))
-      OmniCopyRow("UTF-8 Byte Size", "${stats.utf8Bytes} bytes", isMonospace = true)
-      Spacer(Modifier.height(6.dp))
-      OmniCopyRow("Estimated Reading Time", "${stats.readingSeconds} sec (~200 wpm)", isMonospace = true)
-      Spacer(Modifier.height(6.dp))
-      OmniCopyRow("Estimated Speaking Time", "${stats.speakingSeconds} sec (~130 wpm)", isMonospace = true)
+    if (textPreset.showLiveCounters) {
+      OmniCard(componentOverride = resultOverride) {
+        OmniCopyRow("Words", stats.words.toString(), isMonospace = true)
+        Spacer(Modifier.height(6.dp))
+        OmniCopyRow("Characters (with spaces)", stats.charsWithSpaces.toString(), isMonospace = true)
+        Spacer(Modifier.height(6.dp))
+        OmniCopyRow("Characters (no spaces)", stats.charsWithoutSpaces.toString(), isMonospace = true)
+        Spacer(Modifier.height(6.dp))
+        OmniCopyRow("Sentences", stats.sentences.toString(), isMonospace = true)
+        Spacer(Modifier.height(6.dp))
+        OmniCopyRow("Paragraphs", stats.paragraphs.toString(), isMonospace = true)
+        Spacer(Modifier.height(6.dp))
+        OmniCopyRow("Lines", stats.lines.toString(), isMonospace = true)
+        Spacer(Modifier.height(6.dp))
+        OmniCopyRow("UTF-8 Byte Size", "${stats.utf8Bytes} bytes", isMonospace = true)
+        Spacer(Modifier.height(6.dp))
+        OmniCopyRow("Estimated Reading Time", "${stats.readingSeconds} sec (~200 wpm)", isMonospace = true)
+        Spacer(Modifier.height(6.dp))
+        OmniCopyRow("Estimated Speaking Time", "${stats.speakingSeconds} sec (~130 wpm)", isMonospace = true)
+      }
     }
   }
 }

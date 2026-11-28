@@ -1,6 +1,8 @@
 package com.example.features
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -26,6 +28,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.DashboardCustomize
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Palette
@@ -35,16 +40,20 @@ import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.Style
 import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material.icons.filled.Workspaces
 import androidx.compose.material.icons.outlined.StarBorder
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -89,6 +98,15 @@ import com.example.core.design.OmniTextStyles
 import com.example.core.design.OmniToolScaffold
 import com.example.core.design.rememberOmniFeedback
 import com.example.core.design.rememberOmniMotion
+import com.example.core.personalization.ComponentOverride
+import com.example.core.personalization.ComponentSize
+import com.example.core.personalization.DashboardLayoutMode
+import com.example.core.personalization.DashboardSectionConfig
+import com.example.core.personalization.DashboardSectionLayout
+import com.example.core.personalization.IconResolver
+import com.example.core.personalization.NavPresentation
+import com.example.core.personalization.ThemeEngine
+import com.example.core.personalization.ToolCollection
 
 @Composable
 fun OmniKitNavHost(vm: MainViewModel) {
@@ -121,6 +139,8 @@ fun OmniKitNavHost(vm: MainViewModel) {
         onOpenSettings = { navController.navigate("settings") },
         onOpenAbout = { navController.navigate("about") },
         onOpenOnboarding = { navController.navigate("onboarding") },
+        onOpenDashboardBuilder = { navController.navigate("dashboard_builder") },
+        onOpenWorkspaces = { navController.navigate("workspaces") },
       )
     }
 
@@ -152,13 +172,20 @@ fun OmniKitNavHost(vm: MainViewModel) {
     }
 
     composable("appearance") {
-      OmniToolScaffold(title = "Appearance & Playground", onBack = { navController.popBackStack() }) { pad ->
+      OmniToolScaffold(title = "Appearance & Studios", onBack = { navController.popBackStack() }) { pad ->
         Box(Modifier.fillMaxSize().padding(pad).navigationBarsPadding()) {
           AppearancePlaygroundScreen(
             vm = vm,
             onOpenStyles = { navController.navigate("styles") },
             onOpenThemes = { navController.navigate("themes") },
-            onOpenDashboardCustomize = { navController.navigate("customize_dashboard") },
+            onOpenDashboardCustomize = { navController.navigate("dashboard_builder") },
+            onOpenThemeStudio = { navController.navigate("theme_studio") },
+            onOpenTypographyStudio = { navController.navigate("typography_studio") },
+            onOpenIconStudio = { navController.navigate("icon_studio") },
+            onOpenNavLayoutStudio = { navController.navigate("nav_layout_studio") },
+            onOpenMotionStudio = { navController.navigate("motion_studio") },
+            onOpenWorkspaces = { navController.navigate("workspaces") },
+            onOpenGallery = { navController.navigate("customization_gallery") },
           )
         }
       }
@@ -173,17 +200,102 @@ fun OmniKitNavHost(vm: MainViewModel) {
     }
 
     composable("themes") {
-      OmniToolScaffold(title = "Colour Themes (${ColorThemeRegistry.themes.size})", onBack = { navController.popBackStack() }) { pad ->
+      OmniToolScaffold(title = "Colour Themes (${ColorThemeRegistry.themes.size}+)", onBack = { navController.popBackStack() }) { pad ->
         Box(Modifier.fillMaxSize().padding(pad).navigationBarsPadding()) {
-          ColorThemeGalleryScreen(vm = vm)
+          ColorThemeGalleryScreen(
+            vm = vm,
+            onOpenThemeStudio = { themeId ->
+              val route = if (themeId.isNullOrBlank()) "theme_studio" else "theme_studio?themeId=$themeId"
+              navController.navigate(route)
+            },
+          )
         }
       }
     }
 
     composable("customize_dashboard") {
-      OmniToolScaffold(title = "Customize Dashboard", onBack = { navController.popBackStack() }) { pad ->
+      OmniToolScaffold(title = "Dashboard Builder", onBack = { navController.popBackStack() }) { pad ->
         Box(Modifier.fillMaxSize().padding(pad).navigationBarsPadding()) {
-          DashboardCustomizeScreen(vm = vm)
+          DashboardBuilderScreen(vm = vm)
+        }
+      }
+    }
+
+    composable("dashboard_builder") {
+      OmniToolScaffold(title = "Dashboard Builder", onBack = { navController.popBackStack() }) { pad ->
+        Box(Modifier.fillMaxSize().padding(pad).navigationBarsPadding()) {
+          DashboardBuilderScreen(vm = vm)
+        }
+      }
+    }
+
+    composable(
+      route = "theme_studio?themeId={themeId}",
+      arguments = listOf(navArgument("themeId") {
+        type = NavType.StringType
+        defaultValue = ""
+      }),
+    ) { backStackEntry ->
+      val tid = backStackEntry.arguments?.getString("themeId")?.takeIf { it.isNotBlank() }
+      OmniToolScaffold(title = "Theme Studio", onBack = { navController.popBackStack() }) { pad ->
+        Box(Modifier.fillMaxSize().padding(pad).navigationBarsPadding()) {
+          ThemeStudioScreen(vm = vm, initialThemeId = tid)
+        }
+      }
+    }
+
+    composable("typography_studio") {
+      OmniToolScaffold(title = "Typography & Font Studio", onBack = { navController.popBackStack() }) { pad ->
+        Box(Modifier.fillMaxSize().padding(pad).navigationBarsPadding()) {
+          TypographyStudioScreen(vm = vm)
+        }
+      }
+    }
+
+    composable("icon_studio") {
+      OmniToolScaffold(title = "Icon Studio", onBack = { navController.popBackStack() }) { pad ->
+        Box(Modifier.fillMaxSize().padding(pad).navigationBarsPadding()) {
+          IconStudioScreen(vm = vm)
+        }
+      }
+    }
+
+    composable("nav_layout_studio") {
+      OmniToolScaffold(title = "Navigation & Density", onBack = { navController.popBackStack() }) { pad ->
+        Box(Modifier.fillMaxSize().padding(pad).navigationBarsPadding()) {
+          NavigationLayoutStudioScreen(vm = vm)
+        }
+      }
+    }
+
+    composable("motion_studio") {
+      OmniToolScaffold(title = "Advanced Motion Studio", onBack = { navController.popBackStack() }) { pad ->
+        Box(Modifier.fillMaxSize().padding(pad).navigationBarsPadding()) {
+          MotionStudioScreen(vm = vm)
+        }
+      }
+    }
+
+    composable("workspaces") {
+      OmniToolScaffold(title = "Workspaces", onBack = { navController.popBackStack() }) { pad ->
+        Box(Modifier.fillMaxSize().padding(pad).navigationBarsPadding()) {
+          WorkspaceManagerScreen(vm = vm)
+        }
+      }
+    }
+
+    composable("customization_gallery") {
+      OmniToolScaffold(title = "Customization Gallery & Backups", onBack = { navController.popBackStack() }) { pad ->
+        Box(Modifier.fillMaxSize().padding(pad).navigationBarsPadding()) {
+          CustomizationGalleryScreen(
+            vm = vm,
+            onEditTheme = { tid ->
+              val route = if (tid.isBlank()) "theme_studio" else "theme_studio?themeId=$tid"
+              navController.navigate(route)
+            },
+            onEditDashboard = { navController.navigate("dashboard_builder") },
+            onEditWorkspace = { navController.navigate("workspaces") },
+          )
         }
       }
     }
@@ -196,6 +308,8 @@ fun OmniKitNavHost(vm: MainViewModel) {
             onOpenAppearance = { navController.navigate("appearance") },
             onOpenAbout = { navController.navigate("about") },
             onOpenOnboarding = { navController.navigate("onboarding") },
+            onOpenWorkspaces = { navController.navigate("workspaces") },
+            onOpenGallery = { navController.navigate("customization_gallery") },
           )
         }
       }
@@ -279,15 +393,27 @@ fun OmniKitNavHost(vm: MainViewModel) {
       val toolId = backStackEntry.arguments?.getString("toolId").orEmpty()
       val def = ToolRegistry.findById(toolId)
       val isFav = toolId in prefs.favouriteIds
+      var showInspector by remember { mutableStateOf(false) }
+
       OmniToolScaffold(
         title = def?.title ?: "OmniKit Tool",
         onBack = { navController.popBackStack() },
         isFavourite = isFav,
         onToggleFavourite = { vm.toggleFavourite(toolId) },
+        onOpenInspector = { showInspector = true },
       ) { pad ->
         Box(Modifier.fillMaxSize().padding(pad).navigationBarsPadding()) {
           RenderToolScreen(toolId = toolId, vm = vm)
         }
+      }
+
+      if (showInspector) {
+        ComponentInspectorSheet(
+          screenId = toolId,
+          screenTitle = def?.title ?: "Tool",
+          vm = vm,
+          onDismiss = { showInspector = false },
+        )
       }
     }
   }
@@ -433,18 +559,46 @@ fun HomeDashboardScreen(
   onOpenSettings: () -> Unit,
   onOpenAbout: () -> Unit,
   onOpenOnboarding: () -> Unit = {},
+  onOpenDashboardBuilder: () -> Unit = {},
+  onOpenWorkspaces: () -> Unit = {},
 ) {
   val prefs by vm.prefs.collectAsStateWithLifecycle()
+  val resolved by vm.resolvedPersonalization.collectAsStateWithLifecycle()
+  val personalization by vm.personalization.collectAsStateWithLifecycle()
   val style = LocalStyleTokens.current
-  val currentTheme = ColorThemeRegistry.findById(prefs.appearance.themeId)
+  val currentTheme = ThemeEngine.resolveThemeById(resolved.effectiveAppearance.themeId, resolved.customThemes)
+  val activeWs = resolved.activeWorkspace
 
-  val visibleTools = remember(prefs.hiddenToolIds, prefs.hiddenCategoryIds) {
-    ToolRegistry.tools.filter { it.id !in prefs.hiddenToolIds && it.category.id !in prefs.hiddenCategoryIds }
+  var showHomeInspector by remember { mutableStateOf(false) }
+  var showWorkspaceSwitcher by remember { mutableStateOf(false) }
+  var showAllToolsInWs by remember(activeWs?.id) { mutableStateOf(false) }
+
+  val wsFocusIds = remember(activeWs, showAllToolsInWs) {
+    if (activeWs != null && activeWs.toolIds.isNotEmpty() && !showAllToolsInWs) {
+      activeWs.toolIds.toSet()
+    } else {
+      null
+    }
+  }
+
+  val visibleTools = remember(prefs.hiddenToolIds, prefs.hiddenCategoryIds, wsFocusIds) {
+    ToolRegistry.tools.filter { tool ->
+      tool.id !in prefs.hiddenToolIds &&
+        tool.category.id !in prefs.hiddenCategoryIds &&
+        (wsFocusIds == null || tool.id in wsFocusIds)
+    }
   }
   val toolById = remember(visibleTools) { visibleTools.associateBy { it.id } }
 
-  val quickShortcuts = prefs.quickShortcutIds.mapNotNull { toolById[it] }
-  val favourites = prefs.favouriteIds.mapNotNull { toolById[it] }
+  val quickShortcutIds = remember(prefs.quickShortcutIds, activeWs) {
+    if (activeWs != null && activeWs.quickShortcutIds.isNotEmpty()) activeWs.quickShortcutIds else prefs.quickShortcutIds
+  }
+  val favouriteIds = remember(prefs.favouriteIds, activeWs) {
+    if (activeWs != null && activeWs.favouriteToolIds.isNotEmpty()) (prefs.favouriteIds + activeWs.favouriteToolIds).distinct() else prefs.favouriteIds
+  }
+
+  val quickShortcuts = quickShortcutIds.mapNotNull { toolById[it] }
+  val favourites = favouriteIds.mapNotNull { toolById[it] }
   val recents = prefs.recentIds.mapNotNull { toolById[it] }
   val frequent = remember(prefs.usageCounts, toolById) {
     prefs.usageCounts.entries
@@ -456,33 +610,81 @@ fun HomeDashboardScreen(
     val seedIds = listOf("percentage_calculator", "discount_calculator", "password_generator", "qr_generator", "loan_emi", "json_formatter")
     seedIds.filter { it !in prefs.recentIds }.mapNotNull { toolById[it] }.ifEmpty { visibleTools.take(6) }
   }
-  val categories = remember(prefs.categoryOrder, prefs.hiddenCategoryIds) {
+  val categories = remember(prefs.categoryOrder, prefs.hiddenCategoryIds, visibleTools, wsFocusIds) {
     val ordered = prefs.categoryOrder.mapNotNull { id -> ToolCategory.entries.firstOrNull { it.id == id } } +
       ToolCategory.entries.filter { it.id !in prefs.categoryOrder }
-    ordered.filter { it.id !in prefs.hiddenCategoryIds }
+    ordered.filter { cat ->
+      cat.id !in prefs.hiddenCategoryIds &&
+        (wsFocusIds == null || visibleTools.any { it.category == cat })
+    }
+  }
+
+  val dash = resolved.effectiveDashboard
+  val densityCfg = resolved.effectiveDensity
+  val navCfg = resolved.effectiveNavigation
+  val navDests = remember(navCfg.destinations) {
+    navCfg.destinations.filter { it.visible || it.lockedVisible }.sortedBy { it.order }.take(8)
+  }
+
+  fun navigateNavDest(id: String) {
+    when (id) {
+      "home" -> Unit
+      "search" -> onOpenSearch()
+      "appearance", "customize" -> onOpenAppearance()
+      "workspaces" -> onOpenWorkspaces()
+      "dashboard" -> onOpenDashboardBuilder()
+      "about" -> onOpenAbout()
+      "settings" -> onOpenSettings()
+      else -> Unit
+    }
   }
 
   OmniScreenBackground {
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-      val useNavRail = maxWidth >= 840.dp
-      val columns = when {
-        maxWidth >= 1000.dp -> if (prefs.dashboardGridCompact) 4 else 3
-        maxWidth >= 700.dp -> if (prefs.dashboardGridCompact) 3 else 2
-        else -> if (prefs.dashboardGridCompact) 3 else 2
+      val wideScreen = maxWidth >= 840.dp
+      val showRail = when (navCfg.presentation) {
+        NavPresentation.NAV_RAIL -> true
+        NavPresentation.ADAPTIVE -> wideScreen
+        else -> false
+      }
+      val showBottomBar = when (navCfg.presentation) {
+        NavPresentation.BOTTOM_BAR, NavPresentation.COMPACT_PILL_BAR -> true
+        NavPresentation.ADAPTIVE -> !wideScreen && maxHeight >= 560.dp
+        else -> false
+      }
+
+      val columns = when (dash.layoutMode) {
+        DashboardLayoutMode.COMPACT_LIST,
+        DashboardLayoutMode.COMFORTABLE_LIST,
+        DashboardLayoutMode.LARGE_CARDS,
+        DashboardLayoutMode.MINIMAL_SHORTCUTS -> 1
+        DashboardLayoutMode.GRID_2 -> 2
+        DashboardLayoutMode.GRID_3 -> 3
+        DashboardLayoutMode.GRID_4 -> if (maxWidth >= 640.dp) 4 else 3
+        DashboardLayoutMode.CATEGORY_FOCUSED -> if (maxWidth >= 700.dp) 3 else 2
+        DashboardLayoutMode.BENTO -> if (maxWidth >= 700.dp) 3 else 2
+        DashboardLayoutMode.ADAPTIVE_GRID, DashboardLayoutMode.CUSTOM -> when {
+          maxWidth >= 1000.dp -> if (prefs.dashboardGridCompact) 4 else 3
+          maxWidth >= 700.dp -> if (prefs.dashboardGridCompact) 3 else 2
+          else -> if (prefs.dashboardGridCompact) 3 else 2
+        }
       }
 
       Row(modifier = Modifier.fillMaxSize()) {
-        if (useNavRail) {
+        if (showRail) {
           NavigationRail(
-            modifier = Modifier.fillMaxHeight(),
+            modifier = Modifier.fillMaxHeight().navigationBarsPadding(),
             containerColor = MaterialTheme.colorScheme.surface.copy(alpha = if (style.surfaceAlpha < 1f) 0.85f else 1f),
           ) {
             Spacer(Modifier.height(12.dp))
-            NavigationRailItem(selected = true, onClick = {}, icon = { Icon(Icons.Default.Home, contentDescription = "Home") }, label = { Text("Kit") })
-            NavigationRailItem(selected = false, onClick = onOpenSearch, icon = { Icon(Icons.Default.Search, contentDescription = "Search") }, label = { Text("Search") })
-            NavigationRailItem(selected = false, onClick = onOpenAppearance, icon = { Icon(Icons.Default.Palette, contentDescription = "Appearance") }, label = { Text("Design") })
-            NavigationRailItem(selected = false, onClick = onOpenSettings, icon = { Icon(Icons.Default.Settings, contentDescription = "Settings") }, label = { Text("Settings") })
-            NavigationRailItem(selected = false, onClick = onOpenAbout, icon = { Icon(Icons.Default.Info, contentDescription = "About") }, label = { Text("About") })
+            navDests.forEach { d ->
+              NavigationRailItem(
+                selected = d.id == "home",
+                onClick = { navigateNavDest(d.id) },
+                icon = { Icon(IconResolver.resolveByKey(d.iconKey, personalization.icons.family), contentDescription = d.label) },
+                label = if (navCfg.showLabels) { { Text(d.label, maxLines = 1, overflow = TextOverflow.Ellipsis) } } else null,
+              )
+            }
           }
         }
 
@@ -509,6 +711,9 @@ fun HomeDashboardScreen(
                 }
               },
               actions = {
+                IconButton(onClick = { showHomeInspector = true }, modifier = Modifier.testTag("home_customize_btn")) {
+                  Icon(Icons.Default.DashboardCustomize, contentDescription = "Customize Home Screen")
+                }
                 IconButton(onClick = onOpenSearch, modifier = Modifier.testTag("home_search_icon")) {
                   Icon(Icons.Default.Search, contentDescription = "Search tools")
                 }
@@ -527,14 +732,70 @@ fun HomeDashboardScreen(
               ),
             )
           },
+          bottomBar = {
+            if (showBottomBar) {
+              if (navCfg.presentation == NavPresentation.COMPACT_PILL_BAR) {
+                Box(
+                  modifier = Modifier
+                    .fillMaxWidth()
+                    .navigationBarsPadding()
+                    .padding(horizontal = 18.dp, vertical = 8.dp),
+                  contentAlignment = Alignment.Center,
+                ) {
+                  Surface(
+                    shape = RoundedCornerShape(32.dp),
+                    color = MaterialTheme.colorScheme.surface.copy(alpha = 0.96f),
+                    tonalElevation = 4.dp,
+                    shadowElevation = 6.dp,
+                  ) {
+                    Row(
+                      modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+                      horizontalArrangement = Arrangement.spacedBy(4.dp),
+                      verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                      navDests.take(5).forEach { d ->
+                        val isHome = d.id == "home"
+                        FilterChip(
+                          selected = isHome,
+                          onClick = { navigateNavDest(d.id) },
+                          label = { if (navCfg.showLabels) Text(d.label, maxLines = 1) },
+                          leadingIcon = {
+                            Icon(
+                              IconResolver.resolveByKey(d.iconKey, personalization.icons.family),
+                              contentDescription = d.label,
+                              modifier = Modifier.size(18.dp),
+                            )
+                          },
+                        )
+                      }
+                    }
+                  }
+                }
+              } else {
+                NavigationBar(
+                  modifier = Modifier.navigationBarsPadding(),
+                  containerColor = MaterialTheme.colorScheme.surface.copy(alpha = if (style.surfaceAlpha < 1f) 0.92f else 1f),
+                ) {
+                  navDests.take(5).forEach { d ->
+                    NavigationBarItem(
+                      selected = d.id == "home",
+                      onClick = { navigateNavDest(d.id) },
+                      icon = { Icon(IconResolver.resolveByKey(d.iconKey, personalization.icons.family), contentDescription = d.label) },
+                      label = if (navCfg.showLabels) { { Text(d.label, maxLines = 1, overflow = TextOverflow.Ellipsis) } } else null,
+                    )
+                  }
+                }
+              }
+            }
+          },
         ) { pad ->
           LazyColumn(
             modifier = Modifier
               .fillMaxSize()
               .padding(pad)
-              .navigationBarsPadding(),
-            contentPadding = PaddingValues(16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
+              .let { if (!showBottomBar) it.navigationBarsPadding() else it },
+            contentPadding = PaddingValues(densityCfg.screenMarginDp.dp),
+            verticalArrangement = Arrangement.spacedBy(densityCfg.sectionGapDp.dp),
           ) {
             if (!prefs.onboardingDismissed) {
               item(key = "home_welcome_banner") {
@@ -569,9 +830,60 @@ fun HomeDashboardScreen(
               }
             }
 
+            // Active Workspace Quick Switcher Bar
+            val wsOverride = resolved.componentOverride("home", "home_workspace_bar")
+            if (wsOverride?.visible != false) {
+              item(key = "home_workspace_bar") {
+                val wsAccent = ThemeEngine.safeColor(activeWs?.accentHex ?: "#3B5BDB", MaterialTheme.colorScheme.primary)
+                OmniCard(
+                  onClick = { showWorkspaceSwitcher = true },
+                  accentColor = wsAccent,
+                  componentOverride = wsOverride,
+                  padding = 8.dp,
+                  modifier = Modifier.testTag("home_workspace_switcher"),
+                ) {
+                  Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
+                      OmniIconFrame(
+                        icon = IconResolver.resolveByKey(activeWs?.iconKey ?: "home", personalization.icons.family),
+                        contentDescription = activeWs?.name ?: "Workspace",
+                        tint = wsAccent,
+                        iconKey = activeWs?.iconKey ?: "home",
+                        size = 28.dp,
+                      )
+                      Spacer(Modifier.width(8.dp))
+                      Text(
+                        text = buildString {
+                          append("Workspace: ")
+                          append(activeWs?.name ?: "Default")
+                          if (activeWs != null && activeWs.toolIds.isNotEmpty()) {
+                            append(if (showAllToolsInWs) " (All ${ToolRegistry.tools.size})" else " (${activeWs.toolIds.size} tools)")
+                          }
+                        },
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                      )
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                      if (activeWs != null && activeWs.toolIds.isNotEmpty()) {
+                        TextButton(onClick = { showAllToolsInWs = !showAllToolsInWs }) {
+                          Text(if (showAllToolsInWs) "Focus" else "All")
+                        }
+                      }
+                      Icon(Icons.Default.Workspaces, contentDescription = "Switch workspace", tint = wsAccent, modifier = Modifier.size(18.dp))
+                    }
+                  }
+                }
+              }
+            }
+
+            // Search Bar Card (protected canHide = false)
             item(key = "home_search_card") {
               OmniCard(
                 onClick = onOpenSearch,
+                componentOverride = resolved.componentOverride("home", "home_search_card"),
                 modifier = Modifier.testTag("home_search_bar"),
               ) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -599,68 +911,95 @@ fun HomeDashboardScreen(
               }
             }
 
-            item(key = "home_bento_summary") {
-              Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                DashboardMetricBento(
-                  value = "${visibleTools.size}",
-                  label = "Active Tools",
-                  modifier = Modifier.weight(1f),
-                  onClick = onOpenSearch,
-                )
-                DashboardMetricBento(
-                  value = "${favourites.size}",
-                  label = "Favourites",
-                  modifier = Modifier.weight(1f),
-                  onClick = onOpenAppearance,
-                )
-                DashboardMetricBento(
-                  value = "${InterfaceStyleRegistry.styles.size}×${ColorThemeRegistry.themes.size}",
-                  label = "Style Engine",
-                  modifier = Modifier.weight(1f),
-                  onClick = onOpenAppearance,
-                )
+            val bentoOverride = resolved.componentOverride("home", "home_bento_summary")
+            if (bentoOverride?.visible != false && dash.layoutMode != DashboardLayoutMode.MINIMAL_SHORTCUTS) {
+              item(key = "home_bento_summary") {
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                  DashboardMetricBento(
+                    value = "${visibleTools.size}",
+                    label = "Active Tools",
+                    modifier = Modifier.weight(1f),
+                    onClick = onOpenSearch,
+                  )
+                  DashboardMetricBento(
+                    value = "${favourites.size}",
+                    label = "Favourites",
+                    modifier = Modifier.weight(1f),
+                    onClick = onOpenAppearance,
+                  )
+                  DashboardMetricBento(
+                    value = "${InterfaceStyleRegistry.styles.size}×${ColorThemeRegistry.themes.size + resolved.customThemes.size}",
+                    label = "Style Engine",
+                    modifier = Modifier.weight(1f),
+                    onClick = onOpenAppearance,
+                  )
+                }
               }
             }
 
-            item(key = "home_style_theme_card") {
-              OmniCard(accentColor = MaterialTheme.colorScheme.tertiary) {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                  Column(modifier = Modifier.weight(1f)) {
-                    Text("Style × Theme", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
-                    Text("${style.name} • ${currentTheme.name}", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
-                    Text(
-                      "${style.motionPersonality.label} • ${prefs.appearance.animationIntensity.label}",
-                      style = MaterialTheme.typography.labelSmall,
-                      color = MaterialTheme.colorScheme.onSurfaceVariant,
+            val styleCardOverride = resolved.componentOverride("home", "home_style_theme_card")
+            if (styleCardOverride?.visible != false && dash.layoutMode != DashboardLayoutMode.MINIMAL_SHORTCUTS) {
+              item(key = "home_style_theme_card") {
+                OmniCard(
+                  accentColor = MaterialTheme.colorScheme.tertiary,
+                  componentOverride = styleCardOverride,
+                ) {
+                  Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    Column(modifier = Modifier.weight(1f)) {
+                      Text("Style × Theme", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                      Text("${style.name} • ${currentTheme.name}", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+                      Text(
+                        "${style.motionPersonality.label} • ${resolved.effectiveAppearance.animationIntensity.label}",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                      )
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                      OmniOutlinedButton(onClick = onOpenStyles, modifier = Modifier.testTag("home_styles_button")) {
+                        Icon(Icons.Default.Style, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text("Styles")
+                      }
+                      OmniButton(onClick = onOpenThemes, modifier = Modifier.testTag("home_themes_button")) {
+                        Icon(Icons.Default.Tune, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text("Themes")
+                      }
+                    }
+                  }
+                }
+              }
+            }
+
+            val effectiveSections = dash.sections
+              .filter { it.visible }
+              .sortedBy { it.order }
+
+            effectiveSections.forEach { secCfg ->
+              when (secCfg.sectionId) {
+                DashboardSection.QUICK_SHORTCUTS.id -> if (quickShortcuts.isNotEmpty() && resolved.componentOverride("home", "home_quick_shortcuts")?.visible != false) {
+                  item(key = "sec_quick") {
+                    DashboardToolSection(
+                      title = secCfg.customTitle ?: "Quick Shortcuts",
+                      tools = quickShortcuts,
+                      secCfg = secCfg,
+                      dashMode = dash.layoutMode,
+                      onOpenTool = onOpenTool,
+                      onToggleCollapse = { vm.pc.toggleSectionCollapsed(secCfg.sectionId) },
                     )
                   }
-                  Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    OmniOutlinedButton(onClick = onOpenStyles, modifier = Modifier.testTag("home_styles_button")) {
-                      Icon(Icons.Default.Style, contentDescription = null, modifier = Modifier.size(16.dp))
-                      Spacer(Modifier.width(4.dp))
-                      Text("Styles")
-                    }
-                    OmniButton(onClick = onOpenThemes, modifier = Modifier.testTag("home_themes_button")) {
-                      Icon(Icons.Default.Tune, contentDescription = null, modifier = Modifier.size(16.dp))
-                      Spacer(Modifier.width(4.dp))
-                      Text("Themes")
-                    }
-                  }
                 }
-              }
-            }
-
-            prefs.dashboardSectionOrder.forEach { secId ->
-              when (secId) {
-                DashboardSection.QUICK_SHORTCUTS.id -> if (quickShortcuts.isNotEmpty()) {
-                  item(key = "sec_quick") {
-                    HorizontalToolStrip("Quick Shortcuts", quickShortcuts, onOpenTool)
-                  }
-                }
-                DashboardSection.FAVOURITES.id -> {
+                DashboardSection.FAVOURITES.id -> if (resolved.componentOverride("home", "home_favourites")?.visible != false) {
                   item(key = "sec_fav") {
                     if (favourites.isNotEmpty()) {
-                      HorizontalToolStrip("Favourite Tools", favourites, onOpenTool)
+                      DashboardToolSection(
+                        title = secCfg.customTitle ?: "Favourite Tools",
+                        tools = favourites,
+                        secCfg = secCfg,
+                        dashMode = dash.layoutMode,
+                        onOpenTool = onOpenTool,
+                        onToggleCollapse = { vm.pc.toggleSectionCollapsed(secCfg.sectionId) },
+                      )
                     } else {
                       OmniEmptyState(
                         icon = Icons.Outlined.StarBorder,
@@ -670,72 +1009,257 @@ fun HomeDashboardScreen(
                     }
                   }
                 }
-                DashboardSection.RECENT.id -> if (recents.isNotEmpty()) {
+                DashboardSection.RECENT.id -> if (recents.isNotEmpty() && dash.layoutMode != DashboardLayoutMode.MINIMAL_SHORTCUTS) {
                   item(key = "sec_recent") {
-                    HorizontalToolStrip("Recently Used", recents, onOpenTool)
+                    DashboardToolSection(
+                      title = secCfg.customTitle ?: "Recently Used",
+                      tools = recents,
+                      secCfg = secCfg,
+                      dashMode = dash.layoutMode,
+                      onOpenTool = onOpenTool,
+                      onToggleCollapse = { vm.pc.toggleSectionCollapsed(secCfg.sectionId) },
+                    )
                   }
                 }
-                DashboardSection.FREQUENT.id -> if (frequent.isNotEmpty()) {
+                DashboardSection.FREQUENT.id -> if (frequent.isNotEmpty() && dash.layoutMode != DashboardLayoutMode.MINIMAL_SHORTCUTS) {
                   item(key = "sec_freq") {
-                    HorizontalToolStrip("Frequently Used", frequent, onOpenTool)
+                    DashboardToolSection(
+                      title = secCfg.customTitle ?: "Frequently Used",
+                      tools = frequent,
+                      secCfg = secCfg,
+                      dashMode = dash.layoutMode,
+                      onOpenTool = onOpenTool,
+                      onToggleCollapse = { vm.pc.toggleSectionCollapsed(secCfg.sectionId) },
+                    )
                   }
                 }
-                DashboardSection.SUGGESTED.id -> if (suggested.isNotEmpty()) {
+                "collections" -> if (resolved.componentOverride("home", "home_collections")?.visible != false) {
+                  val pinnedCols = dash.collections.filter { col ->
+                    col.pinnedToDashboard || (activeWs != null && col.id in activeWs.collectionIds)
+                  }
+                  pinnedCols.forEach { col ->
+                    val colTools = col.toolIds.mapNotNull { toolById[it] }
+                    if (colTools.isNotEmpty()) {
+                      item(key = "col_${col.id}") {
+                        DashboardToolSection(
+                          title = col.name,
+                          tools = colTools,
+                          secCfg = secCfg.copy(layoutStyle = col.layoutStyle),
+                          dashMode = dash.layoutMode,
+                          onOpenTool = onOpenTool,
+                          onToggleCollapse = null,
+                        )
+                      }
+                    }
+                  }
+                }
+                DashboardSection.SUGGESTED.id -> if (suggested.isNotEmpty() && dash.layoutMode != DashboardLayoutMode.MINIMAL_SHORTCUTS) {
                   item(key = "sec_sugg") {
-                    HorizontalToolStrip("Suggested Tools", suggested, onOpenTool)
+                    DashboardToolSection(
+                      title = secCfg.customTitle ?: "Suggested Tools",
+                      tools = suggested,
+                      secCfg = secCfg,
+                      dashMode = dash.layoutMode,
+                      onOpenTool = onOpenTool,
+                      onToggleCollapse = { vm.pc.toggleSectionCollapsed(secCfg.sectionId) },
+                    )
                   }
                 }
                 DashboardSection.CATEGORIES.id -> {
                   item(key = "sec_cat_hdr") {
                     OmniSectionHeader(
-                      title = "Tool Categories",
-                      subtitle = "${categories.size} categories • ${visibleTools.size} active tools",
+                      title = secCfg.customTitle ?: "Tool Categories",
+                      subtitle = "${categories.size} categories • ${visibleTools.size} active tools • ${dash.layoutMode.label}",
                       action = {
-                        TextButton(onClick = onOpenAppearance) { Text("Customize") }
+                        TextButton(onClick = onOpenDashboardBuilder) { Text("Builder") }
                       },
                     )
                   }
-                  if (categories.isEmpty()) {
-                    item(key = "sec_cat_empty") {
-                      OmniEmptyState(
-                        icon = Icons.Default.Build,
-                        title = "All Categories Hidden",
-                        subtitle = "Your dashboard layout currently hides every category.",
-                        actionLabel = "Restore Default Layout",
-                        onAction = { vm.restoreDefaultLayout() },
-                      )
-                    }
-                  } else {
-                    val chunked = categories.chunked(columns)
-                    items(chunked.size, key = { "cat_row_$it" }) { rowIdx ->
-                      Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                      ) {
-                        chunked[rowIdx].forEach { cat ->
-                          val count = visibleTools.count { it.category == cat }
-                          OmniCard(
-                            onClick = { onOpenCategory(cat.id) },
-                            modifier = Modifier.weight(1f).testTag("category_card_${cat.id}"),
-                          ) {
-                            OmniIconFrame(icon = cat.icon, contentDescription = cat.title)
-                            Spacer(Modifier.height(10.dp))
-                            Text(cat.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            if (!prefs.dashboardGridCompact) {
-                              Text(cat.subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                              Spacer(Modifier.height(6.dp))
-                            } else {
-                              Spacer(Modifier.height(4.dp))
+                  if (!secCfg.collapsed) {
+                    if (categories.isEmpty()) {
+                      item(key = "sec_cat_empty") {
+                        OmniEmptyState(
+                          icon = Icons.Default.Build,
+                          title = "All Categories Hidden",
+                          subtitle = "Your dashboard layout currently hides every category.",
+                          actionLabel = "Restore Default Layout",
+                          onAction = { vm.restoreDefaultLayout() },
+                        )
+                      }
+                    } else if (columns == 1) {
+                      items(categories, key = { "cat_list_${it.id}" }) { cat ->
+                        val count = visibleTools.count { it.category == cat }
+                        OmniCard(
+                          onClick = { onOpenCategory(cat.id) },
+                          modifier = Modifier.fillMaxWidth().testTag("category_card_${cat.id}"),
+                          padding = if (dash.layoutMode == DashboardLayoutMode.COMPACT_LIST) 10.dp else 14.dp,
+                        ) {
+                          Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                            OmniIconFrame(icon = cat.icon, contentDescription = cat.title, size = if (dash.layoutMode == DashboardLayoutMode.LARGE_CARDS) 48.dp else 38.dp)
+                            Spacer(Modifier.width(12.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                              Text(cat.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                              if (dash.layoutMode != DashboardLayoutMode.COMPACT_LIST) {
+                                Text(cat.subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                              }
                             }
-                            Text("$count tools", style = OmniTextStyles.tabularBody(MaterialTheme.typography.labelSmall), color = MaterialTheme.colorScheme.primary)
+                            Text("$count", style = OmniTextStyles.tabularTitle(MaterialTheme.typography.labelLarge), color = MaterialTheme.colorScheme.primary)
                           }
                         }
-                        repeat(columns - chunked[rowIdx].size) {
-                          Spacer(Modifier.weight(1f))
+                      }
+                    } else {
+                      val chunked = categories.chunked(columns)
+                      items(chunked.size, key = { "cat_row_$it" }) { rowIdx ->
+                        Row(
+                          modifier = Modifier.fillMaxWidth(),
+                          horizontalArrangement = Arrangement.spacedBy(densityCfg.gridSpacingDp.dp),
+                        ) {
+                          chunked[rowIdx].forEach { cat ->
+                            val count = visibleTools.count { it.category == cat }
+                            val isCompact = prefs.dashboardGridCompact || dash.layoutMode == DashboardLayoutMode.GRID_3 || dash.layoutMode == DashboardLayoutMode.GRID_4
+                            val isBentoLead = dash.layoutMode == DashboardLayoutMode.BENTO && rowIdx == 0 && cat == chunked[rowIdx].first()
+                            OmniCard(
+                              onClick = { onOpenCategory(cat.id) },
+                              modifier = Modifier
+                                .weight(if (isBentoLead) 1.35f else 1f)
+                                .testTag("category_card_${cat.id}"),
+                              padding = if (isCompact) 10.dp else 14.dp,
+                            ) {
+                              OmniIconFrame(icon = cat.icon, contentDescription = cat.title)
+                              Spacer(Modifier.height(if (isCompact) 6.dp else 10.dp))
+                              Text(cat.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                              if (!isCompact) {
+                                Text(cat.subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                Spacer(Modifier.height(6.dp))
+                              } else {
+                                Spacer(Modifier.height(4.dp))
+                              }
+                              Text("$count tools", style = OmniTextStyles.tabularBody(MaterialTheme.typography.labelSmall), color = MaterialTheme.colorScheme.primary)
+                            }
+                          }
+                          repeat(columns - chunked[rowIdx].size) {
+                            Spacer(Modifier.weight(1f))
+                          }
                         }
                       }
                     }
                   }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+
+  if (showHomeInspector) {
+    ComponentInspectorSheet(
+      screenId = "home",
+      screenTitle = "Home Dashboard",
+      vm = vm,
+      onDismiss = { showHomeInspector = false },
+      onOpenDashboardBuilder = onOpenDashboardBuilder,
+    )
+  }
+
+  if (showWorkspaceSwitcher) {
+    WorkspaceQuickSwitcherSheet(
+      vm = vm,
+      onDismiss = { showWorkspaceSwitcher = false },
+      onOpenWorkspaceManager = onOpenWorkspaces,
+    )
+  }
+}
+
+@Composable
+private fun DashboardToolSection(
+  title: String,
+  tools: List<ToolDefinition>,
+  secCfg: DashboardSectionConfig,
+  dashMode: DashboardLayoutMode,
+  onOpenTool: (String) -> Unit,
+  onToggleCollapse: (() -> Unit)?,
+) {
+  val isLarge = secCfg.size == ComponentSize.LARGE || dashMode == DashboardLayoutMode.LARGE_CARDS
+  val isSmall = secCfg.size == ComponentSize.SMALL || dashMode == DashboardLayoutMode.COMPACT_LIST
+  val cardWidth = when {
+    isLarge -> 208.dp
+    isSmall -> 144.dp
+    else -> 172.dp
+  }
+  Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    OmniSectionHeader(
+      title = title,
+      action = if (onToggleCollapse != null) {
+        {
+          IconButton(onClick = onToggleCollapse, modifier = Modifier.size(32.dp)) {
+            Icon(
+              if (secCfg.collapsed) Icons.Default.ExpandMore else Icons.Default.ExpandLess,
+              contentDescription = if (secCfg.collapsed) "Expand $title" else "Collapse $title",
+            )
+          }
+        }
+      } else null,
+    )
+    AnimatedVisibility(visible = !secCfg.collapsed) {
+      when (secCfg.layoutStyle) {
+        DashboardSectionLayout.LIST -> {
+          Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            tools.take(6).forEach { tool ->
+              OmniCard(
+                onClick = { onOpenTool(tool.id) },
+                modifier = Modifier.fillMaxWidth().testTag("tool_card_${tool.id}"),
+                padding = if (isSmall) 10.dp else 12.dp,
+              ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                  OmniIconFrame(icon = tool.icon, contentDescription = tool.title, toolId = tool.id, size = 34.dp)
+                  Spacer(Modifier.width(10.dp))
+                  Column(modifier = Modifier.weight(1f)) {
+                    Text(tool.title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                    if (!isSmall) {
+                      Text(tool.shortDescription, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+        DashboardSectionLayout.GRID -> {
+          Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            tools.take(8).chunked(2).forEach { pair ->
+              Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                pair.forEach { tool ->
+                  OmniCard(
+                    onClick = { onOpenTool(tool.id) },
+                    modifier = Modifier.weight(1f).testTag("tool_card_${tool.id}"),
+                    padding = 10.dp,
+                  ) {
+                    OmniIconFrame(icon = tool.icon, contentDescription = tool.title, toolId = tool.id, size = 34.dp)
+                    Spacer(Modifier.height(6.dp))
+                    Text(tool.title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                  }
+                }
+                if (pair.size == 1) Spacer(Modifier.weight(1f))
+              }
+            }
+          }
+        }
+        DashboardSectionLayout.HORIZONTAL_STRIP -> {
+          LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            items(tools, key = { "${title}_${it.id}" }) { tool ->
+              OmniCard(
+                onClick = { onOpenTool(tool.id) },
+                modifier = Modifier.width(cardWidth).testTag("tool_card_${tool.id}"),
+                padding = if (isSmall) 10.dp else 12.dp,
+              ) {
+                OmniIconFrame(icon = tool.icon, contentDescription = tool.title, toolId = tool.id, size = if (isLarge) 42.dp else 36.dp)
+                Spacer(Modifier.height(8.dp))
+                Text(tool.title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                if (!isSmall) {
+                  Spacer(Modifier.height(2.dp))
+                  Text(tool.category.title, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
                 }
               }
             }
@@ -771,32 +1295,6 @@ private fun DashboardMetricBento(
       maxLines = 1,
       overflow = TextOverflow.Ellipsis,
     )
-  }
-}
-
-@Composable
-private fun HorizontalToolStrip(
-  title: String,
-  tools: List<ToolDefinition>,
-  onOpenTool: (String) -> Unit,
-) {
-  Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-    OmniSectionHeader(title)
-    LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-      items(tools, key = { "${title}_${it.id}" }) { tool ->
-        OmniCard(
-          onClick = { onOpenTool(tool.id) },
-          modifier = Modifier.width(172.dp).testTag("tool_card_${tool.id}"),
-          padding = 12.dp,
-        ) {
-          OmniIconFrame(icon = tool.icon, contentDescription = tool.title, size = 36.dp)
-          Spacer(Modifier.height(8.dp))
-          Text(tool.title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-          Spacer(Modifier.height(2.dp))
-          Text(tool.category.title, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
-        }
-      }
-    }
   }
 }
 
@@ -999,7 +1497,7 @@ private fun ToolListRowCard(
     padding = 12.dp,
   ) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-      OmniIconFrame(icon = tool.icon, contentDescription = tool.title)
+      OmniIconFrame(icon = tool.icon, contentDescription = tool.title, toolId = tool.id)
       Spacer(Modifier.width(12.dp))
       Column(modifier = Modifier.weight(1f)) {
         Text(

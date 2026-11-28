@@ -23,16 +23,26 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Redo
+import androidx.compose.material.icons.automirrored.filled.Undo
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowDownward
 import androidx.compose.material.icons.filled.ArrowUpward
+import androidx.compose.material.icons.filled.AutoAwesomeMotion
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.CollectionsBookmark
+import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.DashboardCustomize
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.RestartAlt
 import androidx.compose.material.icons.filled.SearchOff
 import androidx.compose.material.icons.filled.Style
+import androidx.compose.material.icons.filled.TextFields
 import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material.icons.filled.ViewSidebar
+import androidx.compose.material.icons.filled.Workspaces
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -79,6 +89,7 @@ import com.example.core.design.OmniTextStyles
 import com.example.core.design.StyleFontChoice
 import com.example.core.design.ThemeMode
 import com.example.core.design.rememberOmniFeedback
+import com.example.core.personalization.ThemeEngine
 import kotlin.math.roundToInt
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -198,19 +209,29 @@ fun InterfaceStyleGalleryScreen(vm: MainViewModel) {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun ColorThemeGalleryScreen(vm: MainViewModel) {
+fun ColorThemeGalleryScreen(
+  vm: MainViewModel,
+  onOpenThemeStudio: (String?) -> Unit = {},
+) {
   val prefs by vm.prefs.collectAsStateWithLifecycle()
+  val personalization by vm.personalization.collectAsStateWithLifecycle()
   val app = prefs.appearance
   val isDarkNow = LocalIsDarkTheme.current
   var query by remember { mutableStateOf("") }
   var selectedCat by remember { mutableStateOf("All") }
 
+  val customAsApp = remember(personalization.customThemes) {
+    personalization.customThemes.map { ThemeEngine.toAppColorTheme(it) }
+  }
   val categories = remember { listOf("All") + ColorThemeRegistry.themes.map { it.category }.distinct() }
   val filtered = remember(query, selectedCat) {
     ColorThemeRegistry.themes.filter { t ->
       (selectedCat == "All" || t.category == selectedCat) &&
         (query.isBlank() || t.name.contains(query, ignoreCase = true) || t.category.contains(query, ignoreCase = true))
     }
+  }
+  val filteredCustom = remember(customAsApp, query) {
+    customAsApp.filter { t -> query.isBlank() || t.name.contains(query, ignoreCase = true) }
   }
 
   LazyColumn(
@@ -224,12 +245,25 @@ fun ColorThemeGalleryScreen(vm: MainViewModel) {
       OmniCard {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
           Column(modifier = Modifier.weight(1f)) {
-            Text("${ColorThemeRegistry.themes.size} Built-In Colour Themes", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            Text(
+              "${ColorThemeRegistry.themes.size} Built-In + ${personalization.customThemes.size} Custom Themes",
+              style = MaterialTheme.typography.titleMedium,
+              fontWeight = FontWeight.Bold,
+            )
             Text("Style stays '${InterfaceStyleRegistry.findById(app.styleId).name}' while palette changes.", style = MaterialTheme.typography.bodySmall)
           }
           IconButton(onClick = { vm.updateAppearance { it.copy(themeId = "classic_light", themeMode = ThemeMode.SYSTEM, useDynamicColor = false) } }) {
             Icon(Icons.Default.Refresh, contentDescription = "Restore default colour theme")
           }
+        }
+        Spacer(Modifier.height(8.dp))
+        OmniButton(
+          onClick = { onOpenThemeStudio(null) },
+          modifier = Modifier.fillMaxWidth().testTag("open_theme_studio_from_gallery"),
+        ) {
+          Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
+          Spacer(Modifier.width(6.dp))
+          Text("Create or Remix in Theme Studio")
         }
         Spacer(Modifier.height(8.dp))
         Text("Light / Dark Mode", style = MaterialTheme.typography.labelLarge)
@@ -270,6 +304,47 @@ fun ColorThemeGalleryScreen(vm: MainViewModel) {
       }
     }
 
+    if (filteredCustom.isNotEmpty() && selectedCat == "All") {
+      item { OmniSectionHeader("Your Custom Studio Themes", "${filteredCustom.size} saved") }
+      items(filteredCustom, key = { "custom_${it.id}" }) { theme ->
+        val scheme = theme.resolveScheme(isDarkNow)
+        val selected = app.themeId == theme.id && !app.useDynamicColor
+        OmniCard(
+          onClick = { vm.updateAppearance { it.copy(themeId = theme.id, useDynamicColor = false) } },
+          accentColor = scheme.primary,
+          modifier = Modifier.testTag("theme_item_${theme.id}"),
+        ) {
+          Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
+              Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                listOf(scheme.background, scheme.surface, scheme.primary, scheme.secondary, scheme.tertiary).forEach { c ->
+                  Box(
+                    modifier = Modifier
+                      .size(22.dp)
+                      .clip(CircleShape)
+                      .background(c)
+                      .border(1.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape),
+                  )
+                }
+              }
+              Spacer(Modifier.width(10.dp))
+              Column {
+                Text(theme.name, fontWeight = FontWeight.Bold)
+                Text("Custom Studio Theme" + if (theme.isOled) " • OLED" else "", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+              }
+            }
+            IconButton(onClick = { onOpenThemeStudio(theme.id) }) {
+              Icon(Icons.Default.Tune, contentDescription = "Edit ${theme.name}")
+            }
+            if (selected) {
+              Icon(Icons.Default.CheckCircle, contentDescription = "Active theme", tint = MaterialTheme.colorScheme.primary)
+            }
+          }
+        }
+      }
+      item { OmniSectionHeader("Built-In Colour Themes", "${filtered.size} curated palettes") }
+    }
+
     items(filtered, key = { it.id }) { theme ->
       val scheme = theme.resolveScheme(isDarkNow)
       val selected = app.themeId == theme.id && !app.useDynamicColor
@@ -301,6 +376,12 @@ fun ColorThemeGalleryScreen(vm: MainViewModel) {
               )
             }
           }
+          IconButton(onClick = {
+            val dup = vm.pc.duplicateBuiltInOrCustomTheme(theme.id, "${theme.name} Remix")
+            if (dup != null) onOpenThemeStudio(dup.id)
+          }) {
+            Icon(Icons.Default.ContentCopy, contentDescription = "Remix ${theme.name} in Theme Studio")
+          }
           if (selected) {
             Icon(Icons.Default.CheckCircle, contentDescription = "Active theme", tint = MaterialTheme.colorScheme.primary)
           }
@@ -317,11 +398,21 @@ fun AppearancePlaygroundScreen(
   onOpenStyles: () -> Unit,
   onOpenThemes: () -> Unit,
   onOpenDashboardCustomize: () -> Unit,
+  onOpenThemeStudio: () -> Unit = {},
+  onOpenTypographyStudio: () -> Unit = {},
+  onOpenIconStudio: () -> Unit = {},
+  onOpenNavLayoutStudio: () -> Unit = {},
+  onOpenMotionStudio: () -> Unit = {},
+  onOpenWorkspaces: () -> Unit = {},
+  onOpenGallery: () -> Unit = {},
 ) {
   val prefs by vm.prefs.collectAsStateWithLifecycle()
-  val app = prefs.appearance
+  val resolved by vm.resolvedPersonalization.collectAsStateWithLifecycle()
+  val canUndo by vm.canUndoPersonalization.collectAsStateWithLifecycle()
+  val canRedo by vm.canRedoPersonalization.collectAsStateWithLifecycle()
+  val app = resolved.effectiveAppearance
   val currentStyle = InterfaceStyleRegistry.findById(app.styleId)
-  val currentTheme = ColorThemeRegistry.findById(app.themeId)
+  val currentTheme = ThemeEngine.resolveThemeById(app.themeId, resolved.customThemes)
   var previewTab by remember { mutableIntStateOf(0) }
   var previewInput by remember { mutableStateOf("OmniKit 2.1") }
   val feedback = rememberOmniFeedback()
@@ -406,6 +497,69 @@ fun AppearancePlaygroundScreen(
           Icon(Icons.Default.RestartAlt, contentDescription = null, modifier = Modifier.size(16.dp))
           Spacer(Modifier.width(4.dp))
           Text("Restore")
+        }
+      }
+      Spacer(Modifier.height(6.dp))
+      Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+        Text(
+          "Workspace: ${resolved.activeWorkspace?.name ?: "Default"}",
+          style = MaterialTheme.typography.labelMedium,
+          color = MaterialTheme.colorScheme.primary,
+        )
+        Row {
+          IconButton(onClick = { vm.pc.undo() }, enabled = canUndo, modifier = Modifier.testTag("playground_undo")) {
+            Icon(Icons.AutoMirrored.Filled.Undo, contentDescription = "Undo")
+          }
+          IconButton(onClick = { vm.pc.redo() }, enabled = canRedo, modifier = Modifier.testTag("playground_redo")) {
+            Icon(Icons.AutoMirrored.Filled.Redo, contentDescription = "Redo")
+          }
+        }
+      }
+    }
+
+    OmniCard {
+      OmniSectionHeader("Customization Studios", "Deep control over every layer of OmniKit")
+      Spacer(Modifier.height(8.dp))
+      FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        OmniButton(onClick = onOpenDashboardCustomize, modifier = Modifier.testTag("hub_dashboard_builder")) {
+          Icon(Icons.Default.DashboardCustomize, contentDescription = null, modifier = Modifier.size(16.dp))
+          Spacer(Modifier.width(4.dp))
+          Text("Dashboard Builder")
+        }
+        OmniOutlinedButton(onClick = onOpenThemeStudio, modifier = Modifier.testTag("hub_theme_studio")) {
+          Icon(Icons.Default.Palette, contentDescription = null, modifier = Modifier.size(16.dp))
+          Spacer(Modifier.width(4.dp))
+          Text("Theme Studio")
+        }
+        OmniOutlinedButton(onClick = onOpenTypographyStudio, modifier = Modifier.testTag("hub_typography_studio")) {
+          Icon(Icons.Default.TextFields, contentDescription = null, modifier = Modifier.size(16.dp))
+          Spacer(Modifier.width(4.dp))
+          Text("Typography")
+        }
+        OmniOutlinedButton(onClick = onOpenIconStudio, modifier = Modifier.testTag("hub_icon_studio")) {
+          Icon(Icons.Default.Style, contentDescription = null, modifier = Modifier.size(16.dp))
+          Spacer(Modifier.width(4.dp))
+          Text("Icon Studio")
+        }
+        OmniOutlinedButton(onClick = onOpenNavLayoutStudio, modifier = Modifier.testTag("hub_nav_layout_studio")) {
+          Icon(Icons.Default.ViewSidebar, contentDescription = null, modifier = Modifier.size(16.dp))
+          Spacer(Modifier.width(4.dp))
+          Text("Nav & Density")
+        }
+        OmniOutlinedButton(onClick = onOpenWorkspaces, modifier = Modifier.testTag("hub_workspaces")) {
+          Icon(Icons.Default.Workspaces, contentDescription = null, modifier = Modifier.size(16.dp))
+          Spacer(Modifier.width(4.dp))
+          Text("Workspaces")
+        }
+        OmniOutlinedButton(onClick = onOpenMotionStudio, modifier = Modifier.testTag("hub_motion_studio")) {
+          Icon(Icons.Default.AutoAwesomeMotion, contentDescription = null, modifier = Modifier.size(16.dp))
+          Spacer(Modifier.width(4.dp))
+          Text("Motion Studio")
+        }
+        OmniOutlinedButton(onClick = onOpenGallery, modifier = Modifier.testTag("hub_gallery")) {
+          Icon(Icons.Default.CollectionsBookmark, contentDescription = null, modifier = Modifier.size(16.dp))
+          Spacer(Modifier.width(4.dp))
+          Text("Gallery & Backups")
         }
       }
     }
@@ -597,11 +751,14 @@ fun AppSettingsScreen(
   onOpenAppearance: () -> Unit,
   onOpenAbout: () -> Unit,
   onOpenOnboarding: () -> Unit = {},
+  onOpenWorkspaces: () -> Unit = {},
+  onOpenGallery: () -> Unit = {},
 ) {
   val prefs by vm.prefs.collectAsStateWithLifecycle()
-  val app = prefs.appearance
+  val resolved by vm.resolvedPersonalization.collectAsStateWithLifecycle()
+  val app = resolved.effectiveAppearance
   val style = InterfaceStyleRegistry.findById(app.styleId)
-  val theme = ColorThemeRegistry.findById(app.themeId)
+  val theme = ThemeEngine.resolveThemeById(app.themeId, resolved.customThemes)
 
   Column(
     modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
@@ -609,10 +766,22 @@ fun AppSettingsScreen(
   ) {
     // 1. Appearance & Workspace
     OmniCard {
-      OmniSectionHeader("Appearance & Workspace", "${style.name} • ${theme.name} • ${app.densityMode.label}")
+      OmniSectionHeader(
+        "Appearance & Workspace",
+        "${resolved.activeWorkspace?.name ?: "Default"} • ${style.name} • ${theme.name} • ${app.densityMode.label}",
+      )
       Spacer(Modifier.height(8.dp))
       OmniButton(onClick = onOpenAppearance, modifier = Modifier.fillMaxWidth().testTag("settings_open_appearance")) {
-        Text("Style, Theme & Layout Playground")
+        Text("Personalization Studios & Playground")
+      }
+      Spacer(Modifier.height(8.dp))
+      Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        OmniOutlinedButton(onClick = onOpenWorkspaces, modifier = Modifier.weight(1f).testTag("settings_open_workspaces")) {
+          Text("Workspaces")
+        }
+        OmniOutlinedButton(onClick = onOpenGallery, modifier = Modifier.weight(1f).testTag("settings_open_gallery")) {
+          Text("Backups & Resets")
+        }
       }
       Spacer(Modifier.height(8.dp))
       Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {

@@ -57,11 +57,16 @@ class MainActivity : ComponentActivity() {
     val container = (application as OmniKitApplication).container
     setContent {
       val vm: MainViewModel = viewModel(factory = MainViewModel.Factory(applicationContext, container))
-      val prefs by vm.prefs.collectAsStateWithLifecycle()
+      val resolved by vm.resolvedPersonalization.collectAsStateWithLifecycle()
+      val personalization by vm.personalization.collectAsStateWithLifecycle()
       var showSplash by remember { mutableStateOf(true) }
-      val animIntensity = prefs.appearance.animationIntensity
+      val animIntensity = resolved.effectiveAppearance.animationIntensity
 
-      OmniKitTheme(config = prefs.appearance) {
+      OmniKitTheme(
+        config = resolved.effectiveAppearance,
+        personalization = resolved,
+        importedFonts = personalization.importedFonts,
+      ) {
         Box(Modifier.fillMaxSize()) {
           OmniKitNavHost(vm = vm)
           AnimatedVisibility(

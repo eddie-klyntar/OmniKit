@@ -56,6 +56,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.core.design.LocalResolvedPersonalization
 import com.example.core.design.LocalSemanticColors
 import com.example.core.design.OmniButton
 import com.example.core.design.OmniCard
@@ -140,6 +141,9 @@ private fun NotificationPermissionBanner() {
 fun CountdownTimerScreen(vm: MainViewModel) {
   val timers by vm.countdownTimers.collectAsStateWithLifecycle()
   val presets by vm.timerPresets("countdown").collectAsStateWithLifecycle()
+  val resolved = LocalResolvedPersonalization.current
+  val timerPreset = resolved.toolPresets.timer
+  val ringOverride = resolved.componentOverride("countdown_timer", "timer_progress_ring")
 
   var timerName by remember { mutableStateOf("Tea Steep") }
   var hoursStr by remember { mutableStateOf("0") }
@@ -147,8 +151,8 @@ fun CountdownTimerScreen(vm: MainViewModel) {
   var secsStr by remember { mutableStateOf("0") }
 
   LazyColumn(
-    modifier = Modifier.fillMaxSize().padding(16.dp),
-    verticalArrangement = Arrangement.spacedBy(12.dp),
+    modifier = Modifier.fillMaxSize().padding(resolved.effectiveDensity.screenMarginDp.dp),
+    verticalArrangement = Arrangement.spacedBy(resolved.effectiveDensity.sectionGapDp.dp),
   ) {
     item { NotificationPermissionBanner() }
 
@@ -244,32 +248,47 @@ fun CountdownTimerScreen(vm: MainViewModel) {
       val progress = if (timer.totalMs > 0L) {
         (timer.remainingMs.toFloat() / timer.totalMs.toFloat()).coerceIn(0f, 1f)
       } else 0f
-      OmniCard(accentColor = if (timer.finished) LocalSemanticColors.current.success else MaterialTheme.colorScheme.primary) {
+      OmniCard(
+        accentColor = if (timer.finished) LocalSemanticColors.current.success else MaterialTheme.colorScheme.primary,
+        componentOverride = ringOverride,
+      ) {
         Row(
           modifier = Modifier.fillMaxWidth(),
           horizontalArrangement = Arrangement.SpaceBetween,
           verticalAlignment = Alignment.CenterVertically,
         ) {
-          OmniProgressRing(
-            progress = progress,
-            size = 76.dp,
-            strokeWidth = 7.dp,
-            activeColor = if (timer.finished) LocalSemanticColors.current.success else MaterialTheme.colorScheme.primary,
-          ) {
-            Text(
-              "${(progress * 100).toInt()}%",
-              style = OmniTextStyles.tabularBody(MaterialTheme.typography.labelSmall),
-              fontWeight = FontWeight.Bold,
-            )
+          if (timerPreset.circularProgress) {
+            OmniProgressRing(
+              progress = progress,
+              size = (76f * (ringOverride?.size?.scale ?: 1f)).dp,
+              strokeWidth = 7.dp,
+              activeColor = if (timer.finished) LocalSemanticColors.current.success else MaterialTheme.colorScheme.primary,
+            ) {
+              Text(
+                "${(progress * 100).toInt()}%",
+                style = OmniTextStyles.tabularBody(MaterialTheme.typography.labelSmall),
+                fontWeight = FontWeight.Bold,
+              )
+            }
+            Spacer(Modifier.width(12.dp))
           }
-          Spacer(Modifier.width(12.dp))
           Column(modifier = Modifier.weight(1f)) {
             Text(timer.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            val digitStyle = OmniTextStyles.monoCode(MaterialTheme.typography.headlineMedium).let {
+              it.copy(
+                fontWeight = FontWeight.Bold,
+                fontSize = it.fontSize * timerPreset.digitSize.scale,
+              )
+            }
             Text(
               text = formatDurationHms(timer.remainingMs),
-              style = OmniTextStyles.monoCode(MaterialTheme.typography.headlineMedium).copy(fontWeight = FontWeight.Bold),
+              style = digitStyle,
               color = if (timer.finished) LocalSemanticColors.current.success else MaterialTheme.colorScheme.primary,
             )
+            if (!timerPreset.circularProgress) {
+              Spacer(Modifier.height(4.dp))
+              LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth())
+            }
             if (timer.finished) {
               Text("Completed!", style = MaterialTheme.typography.labelLarge, color = LocalSemanticColors.current.success)
             }

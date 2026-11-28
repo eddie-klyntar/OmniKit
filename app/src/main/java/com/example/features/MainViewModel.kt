@@ -23,6 +23,9 @@ import com.example.core.data.SavedPaletteEntity
 import com.example.core.data.TimerPresetEntity
 import com.example.core.data.UserPrefsSnapshot
 import com.example.core.design.AppearanceConfig
+import com.example.core.personalization.PersonalizationController
+import com.example.core.personalization.PersonalizationState
+import com.example.core.personalization.ResolvedPersonalization
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -105,6 +108,19 @@ class MainViewModel(
   val prefs: StateFlow<UserPrefsSnapshot> = container.prefsRepository.prefsFlow
     .stateIn(viewModelScope, SharingStarted.Eagerly, UserPrefsSnapshot())
 
+  val pc: PersonalizationController = PersonalizationController(
+    appContext = appContext,
+    scope = viewModelScope,
+    prefsRepository = container.prefsRepository,
+    repository = container.personalizationRepository,
+    prefsFlow = prefs,
+  )
+
+  val personalization: StateFlow<PersonalizationState> get() = pc.state
+  val resolvedPersonalization: StateFlow<ResolvedPersonalization> get() = pc.resolved
+  val canUndoPersonalization: StateFlow<Boolean> get() = pc.canUndo
+  val canRedoPersonalization: StateFlow<Boolean> get() = pc.canRedo
+
   val calcHistory: StateFlow<List<CalcHistoryEntity>> = container.localStore.calcHistory
     .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
@@ -159,11 +175,11 @@ class MainViewModel(
 
   // ---- Appearance & Prefs Actions ----
   fun updateAppearance(transform: (AppearanceConfig) -> AppearanceConfig) {
-    viewModelScope.launch { container.prefsRepository.updateAppearance(transform) }
+    pc.mutateAppearance(recordUndo = true, transform = transform)
   }
 
   fun resetAppearanceDefaults() {
-    viewModelScope.launch { container.prefsRepository.resetAppearanceDefaults() }
+    pc.mutateAppearance(recordUndo = true) { AppearanceConfig() }
   }
 
   fun toggleFavourite(toolId: String) {
@@ -199,22 +215,11 @@ class MainViewModel(
   }
 
   fun moveDashboardSection(sectionId: String, up: Boolean) {
-    viewModelScope.launch {
-      val list = prefs.value.dashboardSectionOrder.toMutableList()
-      if (list.isEmpty()) list.addAll(DashboardSection.entries.map { it.id })
-      val idx = list.indexOf(sectionId)
-      if (idx < 0) return@launch
-      val target = if (up) idx - 1 else idx + 1
-      if (target in list.indices) {
-        val item = list.removeAt(idx)
-        list.add(target, item)
-        container.prefsRepository.saveDashboardOrder(list)
-      }
-    }
+    pc.moveDashboardSection(sectionId, up)
   }
 
   fun restoreDefaultLayout() {
-    viewModelScope.launch { container.prefsRepository.restoreDefaultLayout() }
+    pc.performScopedReset(com.example.core.personalization.ScopedResetType.DASHBOARD)
   }
 
   fun setDashboardGridCompact(compact: Boolean) {

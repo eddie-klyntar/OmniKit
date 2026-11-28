@@ -1,0 +1,1604 @@
+# OMNIKIT — UPDATE 2
+# PERSONALIZATION ENGINE, CUSTOM WORKSPACES & COMPLETE INTERFACE CUSTOMIZATION
+## Master Development Specification — Version 1.0
+
+**Project:** OmniKit  
+**Platform:** Native Android  
+**Language:** Kotlin  
+**UI Framework:** Jetpack Compose  
+**Design Foundation:** Material Design 3  
+**Project Status:** Existing application with Update 1 completed.
+
+**Upgrade Objective:** Transform OmniKit into an extensively customizable Android application, allowing users to personalize the entire interface, construct their own layouts, create themes, customize components, configure navigation and establish independent workspaces.
+
+---
+
+# 1. YOUR ROLE AND PRIMARY MISSION
+
+Act as a senior Android architect, Kotlin engineer, Jetpack Compose specialist, product designer, customization-system architect, interaction designer and design-system engineer.
+
+You are working on the existing OmniKit application.
+
+Update 1 has already improved the functionality, accuracy, reliability and completeness of the existing utility catalogue.
+
+Now your task is to build the next major product capability:
+
+**A comprehensive personalization and customization engine.**
+
+The application must allow users to modify much more than its background colours.
+
+Users should be able to customize:
+
+- Dashboard layout.
+- Tool arrangement.
+- Card positions.
+- Component visibility.
+- Component sizes.
+- Component ordering.
+- Navigation.
+- Interface density.
+- Typography.
+- Icons.
+- Colour themes.
+- Interface styles.
+- Button presentation.
+- Card presentation.
+- Tool-specific layouts.
+- Animations.
+- Haptic feedback.
+- Individual workspace configurations.
+
+The objective is to make OmniKit exceptionally adaptable.
+
+Two users should be able to install the same application and configure it into dramatically different experiences.
+
+One user might prefer a minimal interface with compact cards, monochrome colours and almost no animation.
+
+Another might prefer Liquid Glass, large cards, colourful icons, animated transitions and an elaborate dashboard.
+
+Both must be supported by the same underlying application architecture.
+
+**Do not simply add another Appearance settings screen. Build an actual customization system.**
+
+---
+
+# 2. FIRST: AUDIT THE POST-UPDATE-1 APPLICATION
+
+Before making changes, inspect the existing project.
+
+Update 1 is complete, so work with the latest implementation rather than assuming the original prototype architecture still exists.
+
+Inspect:
+
+- Application architecture.
+- Navigation system.
+- Design tokens.
+- Existing component library.
+- Existing 50 interface styles.
+- Existing colour themes.
+- Theme persistence.
+- Style persistence.
+- Dashboard structure.
+- Settings.
+- Typography.
+- Icon system.
+- Tool registry.
+- Individual tool layouts.
+- History and presets.
+- DataStore or Room implementation.
+- Existing customization mechanisms.
+- Existing tests.
+
+Identify which parts of the current application are already customizable and which still use hardcoded layouts or visual properties.
+
+Do not create duplicate customization systems.
+
+Extend existing implementations wherever appropriate.
+
+## 2.1 Establish the baseline
+
+Before implementing changes:
+
+- Build the project.
+- Launch the application.
+- Test existing tools.
+- Test existing theme switching.
+- Test existing style switching.
+- Verify existing user preferences.
+- Verify existing dashboard functionality.
+- Verify navigation.
+- Run existing regression tests.
+
+Preserve all working functionality.
+
+---
+
+# 3. CENTRALIZED PERSONALIZATION ARCHITECTURE
+
+This is the foundation of the update.
+
+Do not implement customization independently inside every screen.
+
+Create a centralized personalization architecture.
+
+It should manage:
+
+1. Global appearance preferences.
+2. Theme definitions.
+3. Interface styles.
+4. Typography settings.
+5. Icon settings.
+6. Dashboard layouts.
+7. Navigation configurations.
+8. Component configurations.
+9. Tool-specific appearance settings.
+10. Workspace configurations.
+11. Motion preferences.
+12. Exported customization presets.
+
+## 3.1 Customization hierarchy
+
+Establish a predictable configuration hierarchy.
+
+Recommended order:
+
+1. Application defaults.
+2. Global user preferences.
+3. Active workspace preferences.
+4. Screen-specific overrides.
+5. Individual component overrides.
+
+More specific settings should override general settings only where an override is explicitly supported.
+
+For example:
+
+A user may select OLED Black globally, but choose a different custom colour theme for their Creative Workspace.
+
+A user may prefer compact cards globally but use larger cards in their Image Studio workspace.
+
+Avoid conflicting preference systems.
+
+Document the hierarchy clearly.
+
+## 3.2 Personalization registry
+
+Create a central registry describing which application components support customization.
+
+Each registered component should describe its available properties.
+
+Examples:
+
+- Visibility.
+- Position.
+- Ordering.
+- Size.
+- Shape.
+- Density.
+- Typography.
+- Icon.
+- Surface treatment.
+- Relevant animation settings.
+
+Not every component needs every property.
+
+A calculator's equals button and a navigation card have different requirements.
+
+Provide safe, component-specific customization capabilities rather than allowing arbitrary modifications that could break layouts or essential actions.
+
+## 3.3 Persistence
+
+Persist all customization settings.
+
+Use the application's existing storage architecture.
+
+Choose DataStore, Room or another appropriate existing storage mechanism according to the type of information being stored.
+
+Support:
+
+- Configuration versioning.
+- Safe migrations.
+- Crash recovery.
+- Backup.
+- Restore.
+- Reset.
+- Atomic application of configuration changes.
+
+User customization must survive application restarts and updates.
+
+---
+
+# 4. DASHBOARD BUILDER — COMPLETE HOME SCREEN CUSTOMIZATION
+
+This should be one of the major features of Update 2.
+
+Users should have meaningful control over how the OmniKit home screen looks and behaves.
+
+Create a dedicated **Dashboard Builder**.
+
+## 4.1 Dashboard layouts
+
+Support multiple layouts:
+
+- Compact list.
+- Comfortable list.
+- Two-column grid.
+- Three-column grid.
+- Four-column grid where appropriate.
+- Adaptive grid.
+- Bento layout.
+- Large-card layout.
+- Minimal shortcut layout.
+- Category-focused layout.
+- Custom arrangement.
+
+Make layouts adapt to available screen space.
+
+Do not force tablet or foldable layouts to behave like enlarged phone layouts.
+
+## 4.2 Drag-and-drop customization
+
+Allow users to:
+
+- Drag cards.
+- Rearrange shortcuts.
+- Reorder categories.
+- Move sections.
+- Resize supported cards.
+- Move items between supported sections.
+- Hide sections.
+- Restore hidden sections.
+
+Show appropriate visual feedback during dragging.
+
+Use smooth placement animations.
+
+Prevent invalid arrangements.
+
+## 4.3 Dashboard sections
+
+Allow users to independently manage:
+
+- Search.
+- Favourites.
+- Recent tools.
+- Frequently used tools.
+- Categories.
+- Featured tools.
+- Custom collections.
+- Quick actions.
+- Saved workspaces.
+
+For each supported section, provide:
+
+- Show/hide.
+- Reorder.
+- Size.
+- Layout.
+- Density.
+- Optional title.
+- Expand/collapse preference.
+
+## 4.4 Custom tool collections
+
+Allow users to create their own collections.
+
+Examples:
+
+- My Daily Tools.
+- Study.
+- Shopping.
+- Finance.
+- Image Editing.
+- Text Utilities.
+- Frequently Used.
+- Weekend Toolkit.
+
+Users should be able to:
+
+- Create collections.
+- Rename collections.
+- Delete collections.
+- Add tools.
+- Remove tools.
+- Reorder tools.
+- Set collection icons.
+- Change collection layout.
+- Add collections to the dashboard.
+
+A tool may appear in multiple collections without duplicating its actual implementation.
+
+## 4.5 Dashboard presets
+
+Provide built-in arrangement presets.
+
+Examples:
+
+- Minimal.
+- Productivity.
+- All-in-One.
+- Calculator Focus.
+- Creative.
+- Compact.
+- Large Cards.
+
+Allow users to save their own dashboard arrangements as named presets.
+
+Presets must store layout information, not duplicate application data.
+
+## 4.6 Reset and recovery
+
+Provide:
+
+- Undo.
+- Redo.
+- Restore previous arrangement.
+- Reset current section.
+- Reset dashboard.
+- Restore default dashboard.
+
+Never make it easy to permanently lose access to essential navigation or settings.
+
+---
+
+# 5. UNIVERSAL COMPONENT CUSTOMIZATION
+
+This is one of the most important requirements.
+
+Users should be able to customize individual interface components throughout OmniKit.
+
+Do not limit customization to dashboard cards.
+
+Introduce a consistent **Customize Interface** mode.
+
+## 5.1 Screen-level customization
+
+Provide a contextual customization entry point on supported screens.
+
+For example, users should be able to open a tool screen, enter customization mode and configure its layout.
+
+Supported operations should include:
+
+- Show/hide supported components.
+- Change component ordering.
+- Change size.
+- Change alignment.
+- Change spacing.
+- Change layout arrangement.
+- Change supported shape properties.
+- Change typography.
+- Change supported iconography.
+
+## 5.2 Component customization examples
+
+Support customization of appropriate components such as:
+
+**Dashboard**
+- Tool cards.
+- Category sections.
+- Search section.
+- Favourite section.
+- Recent tools.
+- Quick shortcuts.
+
+**Navigation**
+- Navigation labels.
+- Icons.
+- Ordering.
+- Supported destinations.
+- Navigation presentation.
+
+**Tool interfaces**
+- Input sections.
+- Result cards.
+- History panels.
+- Advanced settings panels.
+- Toolbars.
+- Supported action buttons.
+- Information sections.
+
+**Cards**
+- Width.
+- Height.
+- Density.
+- Corner treatment.
+- Internal spacing.
+- Content arrangement.
+- Surface appearance.
+
+**Buttons**
+- Size.
+- Shape.
+- Icon visibility.
+- Label visibility where safe.
+- Spacing.
+- Supported visual variants.
+
+**Toolbars and menus**
+- Item ordering.
+- Optional action visibility.
+- Icon size.
+- Supported layout arrangements.
+
+## 5.3 Component inspector
+
+Build an intuitive component customization interface.
+
+When selecting a supported component, display its available properties.
+
+For example:
+
+Selected component: Calculator Result Card.
+
+Available options:
+
+- Show/hide.
+- Compact/comfortable/large.
+- Alignment.
+- Typography size.
+- Result emphasis.
+- Surface appearance.
+- Corner treatment.
+- Internal spacing.
+
+The inspector must only expose properties that the selected component actually supports.
+
+## 5.4 Safe layout constraints
+
+Not every interface element can be moved anywhere.
+
+Implement a layout-slot system.
+
+Essential controls must remain accessible.
+
+For example:
+
+- A calculator's primary input must not become inaccessible.
+- Destructive controls must not accidentally overlap regular actions.
+- Navigation must retain access to important destinations.
+- Tool results must remain associated with their inputs.
+- Buttons must maintain appropriate touch targets.
+
+Allow substantial flexibility without creating broken interfaces.
+
+## 5.5 Per-screen customization
+
+Users should be able to save individual screen arrangements.
+
+For example:
+
+A customized calculator screen should not automatically change the arrangement of the unit converter.
+
+Each supported screen should maintain its own configuration.
+
+Allow users to reset individual screens independently.
+
+---
+
+# 6. THEME STUDIO — CREATE YOUR OWN COLOUR THEMES
+
+Do not simply add more fixed themes.
+
+Build a complete **Theme Studio**.
+
+Users should be able to create their own colour themes from scratch.
+
+## 6.1 Theme creation
+
+Support:
+
+- Theme name.
+- Theme description.
+- Theme preview.
+- Light variant.
+- Dark variant.
+- Primary colour.
+- Secondary colour.
+- Tertiary colour.
+- Background.
+- Surface.
+- Surface variants.
+- Outline.
+- Primary text.
+- Secondary text.
+- Disabled text.
+- Selection colour.
+- Error.
+- Warning.
+- Success.
+- Information.
+- Accent colours.
+
+Allow users to configure semantic colour roles individually.
+
+## 6.2 Colour selection
+
+Provide:
+
+- Interactive colour wheel.
+- HEX input.
+- RGB input.
+- HSL input.
+- HSV input.
+- Alpha where applicable.
+- Preset palettes.
+- Recently selected colours.
+
+Every change should update the preview immediately.
+
+## 6.3 Theme generation
+
+Allow theme generation from:
+
+- A seed colour.
+- A selected photograph.
+- A manually entered palette.
+- An existing theme.
+- A random palette.
+- A complementary colour scheme.
+- A monochromatic palette.
+
+Use the application's existing colour-extraction functionality where appropriate.
+
+Generate coherent semantic colour combinations.
+
+## 6.4 Theme preview
+
+Provide a comprehensive live preview.
+
+Show:
+
+- Dashboard cards.
+- Buttons.
+- Text fields.
+- Toolbars.
+- Navigation.
+- Dialogs.
+- Charts.
+- Result cards.
+- Checkboxes.
+- Switches.
+- Sliders.
+
+Preview the selected theme across actual interface components.
+
+Do not show only five coloured squares and call it a theme preview.
+
+## 6.5 Theme accessibility
+
+Integrate contrast checking.
+
+Calculate contrast ratios for relevant foreground/background pairs.
+
+Warn when selected combinations have poor readability.
+
+Provide suggested alternatives.
+
+Do not silently change colours without the user's knowledge.
+
+## 6.6 Theme management
+
+Allow users to:
+
+- Create themes.
+- Rename themes.
+- Duplicate themes.
+- Edit themes.
+- Delete custom themes.
+- Favourite themes.
+- Preview themes.
+- Apply themes.
+- Export themes.
+- Import themes.
+- Restore built-in themes.
+
+Protect built-in default themes from accidental destructive modification.
+
+## 6.7 Theme import/export
+
+Implement a versioned theme format.
+
+Users should be able to export and import custom themes as files.
+
+Validate imported data.
+
+Reject malformed files.
+
+Never execute imported content.
+
+Do not include passwords, private histories or unrelated personal data in theme exports.
+
+The application must support backward-compatible theme configuration migrations where practical.
+
+---
+
+# 7. TYPOGRAPHY STUDIO
+
+Create a dedicated typography customization experience.
+
+Typography should be treated as a proper customization system.
+
+## 7.1 Font families
+
+Offer a curated selection of supported font families.
+
+Include appropriate:
+
+- Sans-serif.
+- Serif.
+- Rounded.
+- Geometric.
+- Monospaced.
+- Condensed.
+- Display styles.
+
+Use suitable bundled fonts where licensing permits.
+
+Support system fonts where practical.
+
+Optionally allow importing supported TTF/OTF font files through Android's Storage Access Framework.
+
+Validate imported files.
+
+Do not assume every font supports every language.
+
+Provide graceful fallback for missing scripts and characters.
+
+## 7.2 Typography controls
+
+Allow adjustments to:
+
+- Global font family.
+- Heading font.
+- Body font.
+- Numerical font.
+- Monospaced font.
+- Font size.
+- Font weight.
+- Line height.
+- Letter spacing.
+- Text scaling.
+- Numerical alignment.
+
+Where supported, allow separate typography settings for:
+
+- Dashboard.
+- Navigation.
+- Tool screens.
+- Results.
+- Settings.
+- Captions.
+
+## 7.3 Typography preview
+
+Display actual sample interfaces.
+
+Include:
+
+- Headings.
+- Paragraphs.
+- Buttons.
+- Inputs.
+- Numerical results.
+- Long text.
+- Multilingual examples.
+
+Allow users to compare choices before applying them.
+
+Respect Android's accessibility font scaling.
+
+Do not let typography customization make controls unreadable or unusable.
+
+---
+
+# 8. ICON STUDIO
+
+Create an icon customization system.
+
+## 8.1 Built-in icon styles
+
+Include several coherent icon families, such as:
+
+- Outlined.
+- Filled.
+- Rounded.
+- Sharp.
+- Minimal.
+- Duotone where available.
+- Monochrome.
+- Geometric.
+- Bold.
+
+Use actual suitable icon assets.
+
+Do not merely change the size of the same icon and label it a different icon style.
+
+## 8.2 Icon customization
+
+Allow users to change:
+
+- Icon family.
+- Icon size.
+- Visual weight where supported.
+- Icon colour behaviour.
+- Background treatment.
+- Icon alignment.
+
+Support custom icon assignments for supported tools and dashboard collections.
+
+## 8.3 Custom icon imports
+
+Where practical, permit supported local image or vector assets.
+
+Validate imported assets.
+
+Handle transparent backgrounds.
+
+Scale and crop them appropriately.
+
+Do not load executable content.
+
+## 8.4 Launcher icon distinction
+
+In-app icon customization and Android launcher icon customization are different.
+
+Treat them separately.
+
+Android launcher icon alternatives may use supported activity aliases or another appropriate native mechanism.
+
+Do not promise arbitrary instant launcher-icon replacement if the platform does not support it reliably.
+
+---
+
+# 9. NAVIGATION CUSTOMIZATION
+
+Allow users to personalize how they move through OmniKit.
+
+Include:
+
+- Bottom navigation.
+- Navigation rail where appropriate.
+- Supported alternative navigation presentations.
+- Custom destination ordering.
+- Icon selection.
+- Label visibility.
+- Label customization.
+- Supported destination visibility.
+- Navigation density.
+- Active-state styling.
+
+Allow users to hide optional destinations.
+
+Important application navigation must remain recoverable.
+
+The dashboard and settings must not become permanently inaccessible.
+
+Ensure Android back navigation remains predictable.
+
+Preserve navigation history appropriately.
+
+Adapt navigation to screen size and orientation.
+
+---
+
+# 10. INTERFACE DENSITY AND LAYOUT STUDIO
+
+Create a dedicated interface-layout settings system.
+
+Support:
+
+- Compact density.
+- Comfortable density.
+- Spacious density.
+- Custom spacing.
+- Card padding.
+- Screen margins.
+- Section gaps.
+- Grid spacing.
+- Component sizes.
+- Corner appearance.
+- Supported elevation.
+
+Include a live preview.
+
+Allow separate density settings for:
+
+- Dashboard.
+- General tools.
+- Editors.
+- Settings.
+- Results.
+
+The purpose is to accommodate different preferences and screen sizes.
+
+Do not override system insets or create inaccessible controls.
+
+---
+
+# 11. WORKSPACE MANAGER
+
+This is a major new feature.
+
+Users must be able to create independent OmniKit environments for different activities.
+
+A workspace is a saved collection of preferences, layout choices, tools and supported visual overrides.
+
+## 11.1 Built-in workspace examples
+
+Provide useful starting templates.
+
+### Study Workspace
+
+Suggested tools:
+
+- Calculator.
+- Scientific Calculator.
+- Statistics.
+- Word Counter.
+- Text Formatter.
+- Timer.
+- Pomodoro.
+
+### Shopping Workspace
+
+Suggested tools:
+
+- Discount Calculator.
+- Currency Converter.
+- Unit Price Comparator.
+- GST Calculator.
+- Tip Calculator.
+
+### Creative Workspace
+
+Suggested tools:
+
+- Image Compressor.
+- Image Resizer.
+- Image Converter.
+- Colour Picker.
+- Palette Generator.
+- Gradient Generator.
+- Text Formatter.
+
+### Finance Workspace
+
+Suggested tools:
+
+- EMI Calculator.
+- Interest Calculator.
+- Savings Calculator.
+- Tax Calculator.
+- Currency Converter.
+
+### Productivity Workspace
+
+Suggested tools:
+
+- Stopwatch.
+- Countdown.
+- Pomodoro.
+- HIIT Timer.
+- Text Tools.
+- Favourite Utilities.
+
+These are starting templates, not mandatory fixed arrangements.
+
+Users must be able to modify them completely.
+
+## 11.2 Custom workspaces
+
+Users should be able to:
+
+- Create a workspace.
+- Rename it.
+- Delete it.
+- Duplicate it.
+- Select an icon.
+- Select an accent colour.
+- Choose tools.
+- Organize dashboard cards.
+- Create collections.
+- Set favourite tools.
+- Configure layouts.
+- Set supported appearance overrides.
+- Save workspace-specific tool preferences.
+
+## 11.3 Workspace appearance
+
+Allow each workspace to optionally override:
+
+- Interface style.
+- Colour theme.
+- Dashboard arrangement.
+- Typography preferences.
+- Interface density.
+- Supported motion preferences.
+- Favourite tools.
+- Navigation presentation where appropriate.
+
+For example:
+
+Global appearance:
+Liquid Glass + OLED Black.
+
+Study Workspace:
+Material You + Lavender.
+
+Creative Workspace:
+Glassmorphism + Aurora.
+
+Shopping Workspace:
+Swiss Minimalism + Arctic Blue.
+
+Switching workspaces should apply the corresponding configuration smoothly.
+
+## 11.4 Workspace switching
+
+Provide a clear workspace selector.
+
+Include:
+
+- Workspace name.
+- Icon.
+- Preview.
+- Active state.
+- Switch animation.
+- Recent workspaces.
+
+Preserve each workspace's state.
+
+Do not unnecessarily recreate the entire application.
+
+## 11.5 Workspace persistence
+
+Workspace settings must survive application restarts.
+
+Support duplication, export, backup and restoration where practical.
+
+Deleting a workspace must not automatically delete unrelated user files, documents, palettes or histories.
+
+---
+
+# 12. ADVANCED MOTION CUSTOMIZATION
+
+Extend the motion settings built previously.
+
+Do not replace the existing motion system.
+
+Allow users to personalize:
+
+- Screen transition intensity.
+- Card entrance animation.
+- Button feedback.
+- Press animations.
+- Navigation transitions.
+- Loading presentation.
+- Number animations.
+- Ambient effects.
+- Haptic intensity.
+- Sound feedback.
+
+Provide presets:
+
+1. Expressive.
+2. Smooth.
+3. Subtle.
+4. Minimal.
+5. Custom.
+
+Allow users to disable individual categories of animation.
+
+For example:
+
+- Keep screen transitions but disable bouncing buttons.
+- Keep button feedback but disable ambient animation.
+- Keep numerical transitions but disable decorative backgrounds.
+
+Respect system-level animation preferences.
+
+Preserve reduced-motion accessibility.
+
+---
+
+# 13. TOOL-SPECIFIC APPEARANCE PRESETS
+
+Individual tool screens should be customizable.
+
+Create a system that allows supported tools to maintain their own appearance preferences.
+
+Examples:
+
+**Calculator**
+- Compact or large keypad.
+- Result display size.
+- Button arrangement where supported.
+- Scientific panel presentation.
+
+**Text Editor**
+- Font size.
+- Editor spacing.
+- Formatting toolbar arrangement.
+- Result panel visibility.
+
+**Image Editor**
+- Preview area proportions.
+- Toolbar presentation.
+- Control panel density.
+
+**Colour Studio**
+- Colour-wheel size.
+- Palette arrangement.
+- HEX panel visibility.
+- Control placement.
+
+**Timer**
+- Circular or linear progress presentation where supported.
+- Numerical display size.
+- Control arrangement.
+
+These should be genuine layout and presentation options.
+
+Do not change the underlying calculations or tool functionality.
+
+Users must be able to reset one tool without resetting the entire application.
+
+---
+
+# 14. PREVIEW, UNDO, REDO AND SAFE APPLICATION
+
+Customization must feel safe.
+
+Users should never be afraid of experimenting.
+
+Implement:
+
+## 14.1 Live preview
+
+Allow users to preview modifications before applying them permanently.
+
+Preview:
+
+- Themes.
+- Typography.
+- Icons.
+- Component layouts.
+- Dashboard arrangements.
+- Workspaces.
+- Navigation.
+
+## 14.2 Undo and redo
+
+Support undo and redo in customization editors wherever meaningful.
+
+Examples:
+
+- Moving a card.
+- Resizing a component.
+- Changing a colour.
+- Changing typography.
+- Editing a theme.
+- Rearranging navigation.
+
+## 14.3 Reset controls
+
+Provide scoped reset operations:
+
+- Reset component.
+- Reset screen.
+- Reset dashboard.
+- Reset theme.
+- Reset typography.
+- Reset icon settings.
+- Reset workspace.
+- Reset all customization.
+
+Clearly explain what each reset affects.
+
+Require confirmation for broad destructive resets.
+
+## 14.4 Crash-safe editing
+
+Do not corrupt existing settings when users edit themes or rearrange screens.
+
+Use safe configuration updates.
+
+Provide a way to revert to the last valid configuration if something fails.
+
+---
+
+# 15. CUSTOMIZATION IMPORT, EXPORT AND BACKUP
+
+Create a reusable customization backup system.
+
+Allow users to export:
+
+- Custom themes.
+- Typography presets.
+- Icon configurations.
+- Dashboard layouts.
+- Custom workspaces.
+- Supported tool-layout presets.
+- Appearance profiles.
+
+Support importing compatible configuration files.
+
+Use versioned schemas.
+
+Validate every imported configuration.
+
+Reject malformed or unsupported data.
+
+Do not execute imported data.
+
+Make export and import local-first.
+
+Allow the user to choose whether to share a theme, a workspace or a complete appearance preset.
+
+Never include sensitive content unnecessarily.
+
+Support configuration migrations when the application is updated.
+
+---
+
+# 16. CUSTOMIZATION GALLERY
+
+Create a well-organized local gallery.
+
+Organize saved configurations into:
+
+- My Themes.
+- My Dashboards.
+- My Workspaces.
+- My Typography.
+- My Icons.
+- My Appearance Presets.
+
+Each entry should have:
+
+- Name.
+- Preview.
+- Description.
+- Date created or last edited where available.
+- Apply.
+- Edit.
+- Duplicate.
+- Export.
+- Delete.
+
+Add searching and sorting.
+
+Do not introduce an online marketplace or account requirement as part of this update.
+
+Keep the gallery locally managed.
+
+---
+
+# 17. ABOUT SECTION AND PROJECT CREDITS
+
+Preserve the cleaned OmniKit About experience from the previous updates.
+
+Do not reintroduce phrases such as:
+
+- Fictional contributors.
+- Fictional personas.
+- Simulated team.
+- Fictional organizational directory.
+- Not actual contributors.
+
+Do not add explanatory disclaimers about the contributor directory.
+
+Retain its existing organization and approved names.
+
+Preserve the following credits:
+
+**Project Creator & Product Direction**
+
+cuntfucker.
+
+**AI Development Assistance**
+
+- ChatGPT — OpenAI.
+- Gemini 4 Hydrogen — Google.
+
+Do not invent new contributors, external partnerships, employment histories or professional credentials.
+
+The purpose of Update 2 is personalization, not redesigning or expanding the credits section.
+
+---
+
+# 18. TECHNICAL IMPLEMENTATION REQUIREMENTS
+
+The customization engine must integrate into the existing native Kotlin and Jetpack Compose architecture.
+
+## 18.1 State management
+
+Use the existing application's established state-management approach.
+
+Avoid duplicate sources of truth.
+
+Keep configuration state separated appropriately from transient editor state.
+
+## 18.2 Persistence
+
+Use the existing persistence infrastructure.
+
+Use structured and versioned configuration models.
+
+Avoid writing every minor drag movement directly to persistent storage.
+
+Support efficient saving and restoration.
+
+## 18.3 Performance
+
+Customization must not make the application sluggish.
+
+Avoid:
+
+- Rebuilding the entire navigation hierarchy unnecessarily.
+- Reloading all tools when changing a theme.
+- Excessive recomposition.
+- Recreating large component trees for unrelated settings.
+- Recomputing entire dashboards for a single icon change.
+- Blocking the main thread during imports.
+- Loading all icon assets at once.
+
+Use appropriate state observation and caching.
+
+Apply targeted updates.
+
+## 18.4 Maintainability
+
+Do not implement every customization option as a special case inside individual screens.
+
+Create reusable configuration models and reusable component capabilities.
+
+Document supported properties.
+
+Make adding new customizable components straightforward.
+
+---
+
+# 19. DEVELOPMENT WORKFLOW
+
+This update is substantial.
+
+Implement it in separate, testable phases.
+
+Do not attempt to build every customization feature in one enormous untested change.
+
+## PHASE 1 — Architecture and Customization Foundation
+
+- Audit the post-Update-1 codebase.
+- Define customization configuration models.
+- Create the component customization registry.
+- Establish preference hierarchy.
+- Implement safe persistence.
+- Implement configuration versioning.
+- Implement preview and apply architecture.
+
+Verify that existing functionality remains intact.
+
+## PHASE 2 — Dashboard Builder
+
+- Custom dashboard layouts.
+- Drag and drop.
+- Reordering.
+- Resizing.
+- Section visibility.
+- Custom collections.
+- Saved dashboard presets.
+- Undo and redo.
+- Reset.
+
+## PHASE 3 — Universal Component Customization
+
+- Customize mode.
+- Component selection.
+- Component inspector.
+- Visibility.
+- Size.
+- Ordering.
+- Layout.
+- Supported visual properties.
+- Per-screen persistence.
+
+## PHASE 4 — Theme Studio
+
+- Theme creation.
+- Semantic colour editing.
+- Colour extraction.
+- Theme previews.
+- Contrast analysis.
+- Theme import/export.
+- Theme management.
+
+## PHASE 5 — Typography Studio
+
+- Font selection.
+- Size.
+- Weight.
+- Line height.
+- Letter spacing.
+- Numerical typography.
+- Multilingual fallback.
+- Custom font import where supported.
+
+## PHASE 6 — Icon Studio
+
+- Icon families.
+- Icon sizes.
+- Weights.
+- Colour behaviour.
+- Custom icon assignments.
+- Local icon imports where supported.
+
+## PHASE 7 — Navigation and Layout Studio
+
+- Navigation rearrangement.
+- Destination visibility.
+- Labels.
+- Icons.
+- Interface density.
+- Spacing.
+- Layout preferences.
+
+## PHASE 8 — Workspace Manager
+
+- Workspace creation.
+- Templates.
+- Independent layouts.
+- Appearance overrides.
+- Tool collections.
+- Switching.
+- Persistence.
+- Export and import.
+
+## PHASE 9 — Advanced Motion Customization
+
+- Motion presets.
+- Individual animation controls.
+- Haptic customization.
+- Sound preferences.
+- Reduced motion.
+
+## PHASE 10 — Customization Gallery and Backups
+
+- Saved presets.
+- Configuration gallery.
+- Import.
+- Export.
+- Backup.
+- Restore.
+- Migration handling.
+
+## PHASE 11 — Testing and Final Verification
+
+- Test every editor.
+- Test persistence.
+- Test resets.
+- Test import/export.
+- Test workspaces.
+- Test all styles.
+- Test theme combinations.
+- Test different screen sizes.
+- Run regression tests.
+- Build release version.
+
+---
+
+# 20. TESTING AND QUALITY ASSURANCE
+
+Testing is mandatory.
+
+## Theme tests
+
+- Create a theme.
+- Edit a theme.
+- Duplicate a theme.
+- Delete a custom theme.
+- Import a theme.
+- Export a theme.
+- Apply a theme.
+- Restart the application.
+- Verify persistence.
+- Verify contrast warnings.
+
+## Dashboard tests
+
+- Add a tool.
+- Remove a tool.
+- Move a tool.
+- Resize supported cards.
+- Hide a section.
+- Restore a section.
+- Create a collection.
+- Reorder collections.
+- Undo.
+- Redo.
+- Restart and verify the layout.
+
+## Component customization tests
+
+- Select components.
+- Change supported properties.
+- Hide optional components.
+- Restore components.
+- Reset individual screens.
+- Verify essential actions remain accessible.
+
+## Typography tests
+
+- Change fonts.
+- Change font size.
+- Increase system font scaling.
+- Test multilingual text.
+- Test missing font fallbacks.
+- Test long content.
+
+## Icon tests
+
+- Change icon families.
+- Apply custom icons.
+- Validate imported assets.
+- Test scaling.
+- Test dark and light backgrounds.
+
+## Workspace tests
+
+- Create multiple workspaces.
+- Switch between them.
+- Edit individual workspace settings.
+- Restart application.
+- Duplicate.
+- Delete.
+- Restore.
+- Verify that configurations remain independent.
+
+## Configuration integrity tests
+
+- Import malformed files.
+- Import older configuration versions.
+- Cancel imports.
+- Interrupt editing.
+- Recover from invalid configuration.
+- Restore defaults.
+
+No customization operation should destroy the user's existing application data.
+
+---
+
+# 21. PERFORMANCE AND ACCESSIBILITY
+
+Personalization must not compromise usability.
+
+Maintain:
+
+- Responsive interactions.
+- Smooth transitions.
+- Accessible controls.
+- Keyboard navigation.
+- Screen-reader descriptions.
+- Scalable typography.
+- Appropriate contrast.
+- System insets.
+- Touch targets.
+- Reduced-motion support.
+
+The application should support its existing visual styles and themes across all new customization features.
+
+Ensure that customization itself does not become harder to use than the tools being customized.
+
+Provide sensible defaults.
+
+Provide clear descriptions.
+
+Do not expose hundreds of technical settings simultaneously.
+
+Use progressive disclosure and contextual customization panels.
+
+---
+
+# 22. DELIVERABLES
+
+At completion, provide:
+
+1. Updated Android Studio project.
+2. Centralized personalization architecture.
+3. Dashboard Builder.
+4. Component customization system.
+5. Theme Studio.
+6. Typography Studio.
+7. Icon Studio.
+8. Navigation customization.
+9. Interface Layout Studio.
+10. Workspace Manager.
+11. Motion customization.
+12. Customization gallery.
+13. Import/export system.
+14. Backup and restore functionality.
+15. Tests.
+16. Documentation.
+17. Updated release build.
+
+For every development phase, report:
+
+- Features completed.
+- Files created.
+- Files modified.
+- Configuration models introduced.
+- Tests executed.
+- Test results.
+- Known limitations.
+- Remaining work.
+
+Do not report features as complete merely because their settings screens exist.
+
+Every advertised customization option must perform its intended action.
+
+---
+
+# 23. NON-NEGOTIABLE ACCEPTANCE CRITERIA
+
+- [ ] Existing OmniKit functionality is preserved.
+- [ ] Existing 50 interface styles remain available.
+- [ ] Existing colour themes remain available.
+- [ ] Style and theme remain independent.
+- [ ] Users can create custom colour themes.
+- [ ] Users can import and export themes.
+- [ ] Users can create custom dashboards.
+- [ ] Dashboard cards can be rearranged.
+- [ ] Supported cards can be resized.
+- [ ] Supported sections can be hidden.
+- [ ] Users can create tool collections.
+- [ ] Supported components have individual customization options.
+- [ ] Individual screens can have separate layouts.
+- [ ] Navigation can be customized safely.
+- [ ] Typography can be customized.
+- [ ] Icons can be customized.
+- [ ] Interface density can be customized.
+- [ ] Workspace Manager works.
+- [ ] Workspaces maintain independent configurations.
+- [ ] Users can save multiple workspaces.
+- [ ] Workspace switching works.
+- [ ] Motion preferences can be personalized.
+- [ ] Undo and redo work where supported.
+- [ ] Reset operations are appropriately scoped.
+- [ ] Configuration imports are validated.
+- [ ] Customization survives application restarts.
+- [ ] Existing application data is protected.
+- [ ] All existing styles and themes work with customization.
+- [ ] Accessibility remains supported.
+- [ ] Performance remains acceptable.
+- [ ] Automated tests pass.
+- [ ] The application builds successfully.
+- [ ] Release APK/AAB is generated successfully.
+
+---
+
+# 24. FINAL DEVELOPMENT DIRECTIVE
+
+Do not treat customization as a small feature.
+
+It is one of OmniKit's core product capabilities.
+
+The user should have meaningful control over how the application looks, feels and behaves.
+
+Do not restrict customization to colours, predefined themes or dashboard cards.
+
+Allow users to personalize layouts, sections, components, navigation, typography, icons, workspaces, motion and individual tool interfaces.
+
+At the same time, establish safe constraints so customization cannot make the application unusable.
+
+Make the customization experience intuitive, discoverable, reversible and persistent.
+
+Avoid adding more fixed themes and interface styles simply to increase their numbers.
+
+The objective is to make the existing styles and themes far more powerful by allowing users to create their own combinations and visual configurations.
+
+**The ultimate goal:**
+
+Transform OmniKit into an application where users do not merely select how it looks.
+
+They decide how their entire utility environment is organized, presented and experienced.
+
+**Build OmniKit into one of the most extensively customizable native Android utility applications possible.**

@@ -63,6 +63,9 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import com.example.core.design.LocalResolvedPersonalization
+import com.example.core.design.LocalSemanticColors
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -149,6 +152,10 @@ fun ImageCompressorScreen() {
   val context = LocalContext.current
   val scope = rememberCoroutineScope()
   val sem = LocalSemanticColors.current
+  val resolved = LocalResolvedPersonalization.current
+  val imgPreset = resolved.toolPresets.image
+  val inputOverride = resolved.componentOverride("image_compressor", "tool_input_section")
+  val resultOverride = resolved.componentOverride("image_compressor", "tool_result_card")
   var batchMode by remember { mutableStateOf(false) }
   var sourceBmp by remember { mutableStateOf<Bitmap?>(null) }
   var origSize by remember { mutableStateOf(0L) }
@@ -324,7 +331,7 @@ fun ImageCompressorScreen() {
         onAction = pickPhoto,
       )
     } else {
-      OmniCard {
+      OmniCard(componentOverride = inputOverride) {
         OmniOutlinedButton(onClick = pickPhoto, modifier = Modifier.fillMaxWidth()) {
           Text("Choose Another Photo")
         }
@@ -378,21 +385,23 @@ fun ImageCompressorScreen() {
         )
       }
 
-      OmniCard {
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-          Column {
-            Text("Original: ${origSize / 1024} KB", style = OmniTextStyles.tabularBody(MaterialTheme.typography.bodyMedium))
-            Text("Output: ${outBytes / 1024} KB", style = OmniTextStyles.tabularTitle(MaterialTheme.typography.titleMedium), color = MaterialTheme.colorScheme.primary)
+      OmniCard(componentOverride = resultOverride) {
+        if (imgPreset.showMetadataBanner) {
+          Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            Column {
+              Text("Original: ${origSize / 1024} KB", style = OmniTextStyles.tabularBody(MaterialTheme.typography.bodyMedium))
+              Text("Output: ${outBytes / 1024} KB", style = OmniTextStyles.tabularTitle(MaterialTheme.typography.titleMedium), color = MaterialTheme.colorScheme.primary)
+            }
+            if (origSize > 0L) {
+              Text(
+                text = if (savedPct >= 0) "-${"%.1f".format(savedPct)}%" else "+${"%.1f".format(-savedPct)}%",
+                style = OmniTextStyles.tabularTitle(MaterialTheme.typography.titleMedium),
+                color = if (savedPct >= 0) sem.success else sem.warning,
+              )
+            }
           }
-          if (origSize > 0L) {
-            Text(
-              text = if (savedPct >= 0) "-${"%.1f".format(savedPct)}%" else "+${"%.1f".format(-savedPct)}%",
-              style = OmniTextStyles.tabularTitle(MaterialTheme.typography.titleMedium),
-              color = if (savedPct >= 0) sem.success else sem.warning,
-            )
-          }
+          Spacer(Modifier.height(8.dp))
         }
-        Spacer(Modifier.height(8.dp))
         OmniSegmentedControl(
           options = listOf(false, true),
           selected = showBefore,
@@ -400,10 +409,11 @@ fun ImageCompressorScreen() {
           labelFor = { if (it) "Before (Original)" else "After (Compressed)" },
         )
         Spacer(Modifier.height(8.dp))
+        val previewHeightDp = (760f * imgPreset.previewHeightFraction).coerceIn(180f, 380f).dp
         Box(
           modifier = Modifier
             .fillMaxWidth()
-            .height(260.dp)
+            .height(previewHeightDp)
             .clip(MaterialTheme.shapes.medium)
             .clipToBounds()
             .pointerInput(Unit) {

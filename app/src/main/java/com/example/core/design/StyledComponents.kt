@@ -4,9 +4,8 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import android.graphics.BitmapFactory
 import android.widget.Toast
-import androidx.core.content.FileProvider
-import java.io.File
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
@@ -17,6 +16,7 @@ import androidx.compose.animation.scaleOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -38,6 +38,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -46,6 +47,7 @@ import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.outlined.StarBorder
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -75,17 +77,28 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.core.content.FileProvider
+import com.example.core.personalization.ComponentAlignment
+import com.example.core.personalization.ComponentOverride
+import com.example.core.personalization.IconBgStyle
+import com.example.core.personalization.IconColorMode
+import com.example.core.personalization.IconFamily
+import com.example.core.personalization.IconResolver
 import kotlinx.coroutines.delay
+import java.io.File
 
 fun copyToClipboard(context: Context, label: String, text: String) {
   val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
@@ -143,6 +156,7 @@ fun OmniScreenBackground(
   content: @Composable () -> Unit,
 ) {
   val style = LocalStyleTokens.current
+  val motion = rememberOmniMotion()
   val cs = MaterialTheme.colorScheme
   val sem = LocalSemanticColors.current
 
@@ -151,7 +165,7 @@ fun OmniScreenBackground(
       .fillMaxSize()
       .background(cs.background),
   ) {
-    if (style.backgroundPattern != BackgroundPattern.NONE && !sem.isOled) {
+    if (style.backgroundPattern != BackgroundPattern.NONE && !sem.isOled && motion.config.ambientEffectsEnabled) {
       Canvas(modifier = Modifier.fillMaxSize()) {
         val w = size.width
         val h = size.height
@@ -288,16 +302,25 @@ fun OmniCard(
   onClick: (() -> Unit)? = null,
   accentColor: Color? = null,
   padding: Dp? = null,
+  componentOverride: ComponentOverride? = null,
   content: @Composable ColumnScope.() -> Unit,
 ) {
+  if (componentOverride != null && !componentOverride.visible) return
+
   val style = LocalStyleTokens.current
   val motion = rememberOmniMotion()
   val feedback = rememberOmniFeedback()
-  val density = LocalAppearanceConfig.current.densityMode.scale
+  val layoutDensity = LocalLayoutDensity.current
+  val densityScale = layoutDensity.globalDensity.scale
   val cs = MaterialTheme.colorScheme
   val sem = LocalSemanticColors.current
-  val shape = RoundedCornerShape(style.cardCornerRadius)
-  val effectivePadding = padding ?: (style.cardPadding * density)
+
+  val radius = componentOverride?.cornerRadiusDp?.dp ?: style.cardCornerRadius
+  val shape = RoundedCornerShape(radius)
+  val basePad = padding ?: (((style.cardPadding.value * 0.45f) + (layoutDensity.cardPaddingDp * 0.55f)).dp * densityScale)
+  val sizeFactor = componentOverride?.size?.scale ?: 1f
+  val spacingFactor = componentOverride?.spacingScale ?: 1f
+  val effectivePadding = (basePad * sizeFactor * spacingFactor).coerceIn(6.dp, 34.dp)
 
   val interactionSource = remember { MutableInteractionSource() }
   val isPressed by interactionSource.collectIsPressedAsState()
@@ -307,18 +330,20 @@ fun OmniCard(
     label = "card_press_scale",
   )
 
-  val containerColor = when (style.surfaceTreatment) {
-    SurfaceTreatment.WIREFRAME_OUTLINE -> Color.Transparent
-    SurfaceTreatment.TRANSLUCENT_GLASS,
-    SurfaceTreatment.LIQUID_REFRACTION,
-    SurfaceTreatment.FROSTED_ACRYLIC -> cs.surface.copy(alpha = style.surfaceAlpha)
-    SurfaceTreatment.METRO_BLOCK -> (accentColor ?: cs.primaryContainer).copy(alpha = 0.92f)
-    SurfaceTreatment.TERMINAL_BLOCK -> cs.surfaceVariant.copy(alpha = 0.85f)
-    SurfaceTreatment.CHROME_METALLIC -> cs.surfaceVariant
+  val containerColor = when {
+    componentOverride?.surfaceEmphasis == true -> cs.primaryContainer.copy(alpha = 0.52f)
+    style.surfaceTreatment == SurfaceTreatment.WIREFRAME_OUTLINE -> Color.Transparent
+    style.surfaceTreatment == SurfaceTreatment.TRANSLUCENT_GLASS ||
+      style.surfaceTreatment == SurfaceTreatment.LIQUID_REFRACTION ||
+      style.surfaceTreatment == SurfaceTreatment.FROSTED_ACRYLIC -> cs.surface.copy(alpha = style.surfaceAlpha)
+    style.surfaceTreatment == SurfaceTreatment.METRO_BLOCK -> (accentColor ?: cs.primaryContainer).copy(alpha = 0.92f)
+    style.surfaceTreatment == SurfaceTreatment.TERMINAL_BLOCK -> cs.surfaceVariant.copy(alpha = 0.85f)
+    style.surfaceTreatment == SurfaceTreatment.CHROME_METALLIC -> cs.surfaceVariant
     else -> cs.surface
   }
 
   val borderColor = when {
+    componentOverride?.surfaceEmphasis == true -> (accentColor ?: cs.primary).copy(alpha = 0.7f)
     style.glowStrength > 0.5f -> (accentColor ?: cs.primary).copy(alpha = 0.85f)
     style.surfaceTreatment == SurfaceTreatment.HARD_BRUTALIST -> cs.onBackground
     style.surfaceTreatment == SurfaceTreatment.WIREFRAME_OUTLINE -> accentColor ?: cs.primary
@@ -328,7 +353,14 @@ fun OmniCard(
     else -> sem.border
   }
 
-  val borderStroke = if (style.borderWidth > 0.dp) BorderStroke(style.borderWidth, borderColor) else null
+  val borderWidth = if (componentOverride?.surfaceEmphasis == true) maxOf(1.5.dp, style.borderWidth) else style.borderWidth
+  val borderStroke = if (borderWidth > 0.dp) BorderStroke(borderWidth, borderColor) else null
+
+  val horizAlign = when (componentOverride?.alignment) {
+    ComponentAlignment.CENTER -> Alignment.CenterHorizontally
+    ComponentAlignment.END -> Alignment.End
+    else -> Alignment.Start
+  }
 
   Box(
     modifier = modifier.graphicsLayer {
@@ -425,7 +457,7 @@ fun OmniCard(
       tonalElevation = if (style.surfaceTreatment == SurfaceTreatment.SOLID) 2.dp else 0.dp,
     ) {
       Column(modifier = Modifier.fillMaxWidth()) {
-        if (style.showDecorativeAccentBar) {
+        if (style.showDecorativeAccentBar || componentOverride?.surfaceEmphasis == true) {
           Box(
             modifier = Modifier
               .fillMaxWidth()
@@ -437,6 +469,7 @@ fun OmniCard(
           modifier = Modifier
             .fillMaxWidth()
             .padding(effectivePadding),
+          horizontalAlignment = horizAlign,
           content = content,
         )
       }
@@ -550,30 +583,109 @@ fun OmniIconFrame(
   modifier: Modifier = Modifier,
   tint: Color = MaterialTheme.colorScheme.primary,
   size: Dp = 42.dp,
+  toolId: String? = null,
+  iconKey: String? = null,
 ) {
   val style = LocalStyleTokens.current
-  val shape = RoundedCornerShape(style.iconFrameCorner)
-  val bg = if (style.iconFrameFilled) tint.copy(alpha = 0.15f) else Color.Transparent
-  val borderModifier = if (!style.iconFrameFilled || style.borderWidth > 0.dp) {
-    Modifier.border(maxOf(1.dp, style.borderWidth), tint.copy(alpha = 0.55f), shape)
+  val iconCfg = LocalIconConfig.current
+  val cs = MaterialTheme.colorScheme
+
+  val customMapping = toolId?.let { iconCfg.customToolIcons[it] } ?: iconKey?.let { iconCfg.customToolIcons[it] }
+  val customBitmap: ImageBitmap? = remember(customMapping) {
+    if (customMapping != null && customMapping.startsWith("file:")) {
+      val f = File(customMapping.removePrefix("file:"))
+      if (f.exists() && f.canRead()) {
+        runCatching { BitmapFactory.decodeFile(f.absolutePath)?.asImageBitmap() }.getOrNull()
+      } else null
+    } else null
+  }
+
+  val resolvedVector = remember(icon, iconCfg.family, customMapping, iconKey) {
+    when {
+      customMapping != null && customMapping.startsWith("icon:") ->
+        IconResolver.resolveByKey(customMapping.removePrefix("icon:"), iconCfg.family)
+      iconKey != null ->
+        IconResolver.resolveByKey(iconKey, iconCfg.family)
+      else ->
+        IconResolver.resolveForToolOrFallback(icon, iconCfg.family, null)
+    }
+  }
+
+  val effectiveTint = when (iconCfg.colorMode) {
+    IconColorMode.PRIMARY -> tint
+    IconColorMode.MONOCHROME -> cs.onSurface
+    IconColorMode.CATEGORY_ACCENT -> cs.tertiary
+    IconColorMode.PASTEL -> tint.copy(alpha = 0.78f)
+    IconColorMode.HIGH_CONTRAST -> cs.onBackground
+  }
+
+  val effectiveContainer = (size.value * (iconCfg.containerSizeDp / 42f)).coerceIn(28f, 68f).dp
+  val effectiveIcon = (size.value * (iconCfg.iconSizeDp / 42f)).coerceIn(14f, effectiveContainer.value - 6f).dp
+
+  val shape = when {
+    iconCfg.bgStyle == IconBgStyle.SOFT_CIRCLE -> CircleShape
+    iconCfg.bgStyle == IconBgStyle.DIAMOND_BADGE || iconCfg.family == IconFamily.GEOMETRIC ->
+      RoundedCornerShape(4.dp)
+    iconCfg.family == IconFamily.SHARP -> RoundedCornerShape(3.dp)
+    else -> RoundedCornerShape(style.iconFrameCorner)
+  }
+
+  val bg = when (iconCfg.bgStyle) {
+    IconBgStyle.TINTED -> {
+      if (iconCfg.family == IconFamily.DUOTONE) cs.secondaryContainer else effectiveTint.copy(alpha = 0.15f)
+    }
+    IconBgStyle.FILLED_ACCENT -> effectiveTint
+    IconBgStyle.OUTLINED, IconBgStyle.MINIMAL_NONE -> Color.Transparent
+    IconBgStyle.SOFT_CIRCLE -> effectiveTint.copy(alpha = 0.18f)
+    IconBgStyle.DIAMOND_BADGE -> effectiveTint.copy(alpha = 0.18f)
+  }
+
+  val fgColor = if (iconCfg.bgStyle == IconBgStyle.FILLED_ACCENT) cs.onPrimary else effectiveTint
+  val borderWidth = when {
+    iconCfg.bgStyle == IconBgStyle.MINIMAL_NONE -> 0.dp
+    iconCfg.family == IconFamily.BOLD -> maxOf(2.dp, style.borderWidth)
+    iconCfg.bgStyle == IconBgStyle.OUTLINED || !style.iconFrameFilled || style.borderWidth > 0.dp ->
+      maxOf(1.dp, style.borderWidth)
+    else -> 0.dp
+  }
+  val borderModifier = if (borderWidth > 0.dp) {
+    Modifier.border(borderWidth, effectiveTint.copy(alpha = 0.58f), shape)
   } else {
     Modifier
   }
 
+  val innerAlignment = when (iconCfg.alignment) {
+    ComponentAlignment.START -> Alignment.CenterStart
+    ComponentAlignment.CENTER -> Alignment.Center
+    ComponentAlignment.END -> Alignment.CenterEnd
+  }
+
   Box(
     modifier = modifier
-      .size(size)
+      .size(effectiveContainer)
       .clip(shape)
       .background(bg)
-      .then(borderModifier),
-    contentAlignment = Alignment.Center,
+      .then(borderModifier)
+      .padding(if (iconCfg.alignment != ComponentAlignment.CENTER) 4.dp else 0.dp),
+    contentAlignment = innerAlignment,
   ) {
-    Icon(
-      imageVector = icon,
-      contentDescription = contentDescription,
-      tint = tint,
-      modifier = Modifier.size(size * 0.54f),
-    )
+    if (customBitmap != null) {
+      Image(
+        bitmap = customBitmap,
+        contentDescription = contentDescription,
+        contentScale = ContentScale.Crop,
+        modifier = Modifier
+          .size(effectiveIcon)
+          .clip(shape),
+      )
+    } else {
+      Icon(
+        imageVector = resolvedVector,
+        contentDescription = contentDescription,
+        tint = fgColor,
+        modifier = Modifier.size(effectiveIcon),
+      )
+    }
   }
 }
 
@@ -622,6 +734,8 @@ fun OmniCopyRow(
   val feedback = rememberOmniFeedback()
   val sem = LocalSemanticColors.current
   val cs = MaterialTheme.colorScheme
+  val typoCfg = LocalTypographyConfig.current
+  val importedFonts = LocalImportedFonts.current
   var copied by remember(value) { mutableStateOf(false) }
 
   LaunchedEffect(copied) {
@@ -650,8 +764,8 @@ fun OmniCopyRow(
       Spacer(Modifier.height(2.dp))
       Text(
         text = value,
-        style = if (isMonospace) OmniTextStyles.monoCode(MaterialTheme.typography.bodyMedium)
-        else OmniTextStyles.tabularBody(MaterialTheme.typography.bodyMedium),
+        style = if (isMonospace) OmniTextStyles.monoCode(MaterialTheme.typography.bodyMedium, typoCfg, importedFonts)
+        else OmniTextStyles.tabularBody(MaterialTheme.typography.bodyMedium, typoCfg, importedFonts),
         color = cs.onSurface,
       )
     }
@@ -707,6 +821,7 @@ fun OmniToolScaffold(
   onBack: () -> Unit,
   isFavourite: Boolean? = null,
   onToggleFavourite: (() -> Unit)? = null,
+  onOpenInspector: (() -> Unit)? = null,
   actions: @Composable RowScope.() -> Unit = {},
   content: @Composable (PaddingValues) -> Unit,
 ) {
@@ -747,6 +862,21 @@ fun OmniToolScaffold(
           },
           actions = {
             actions()
+            if (onOpenInspector != null) {
+              IconButton(
+                onClick = {
+                  feedback.performTap()
+                  onOpenInspector()
+                },
+                modifier = Modifier.testTag("tool_customize_button"),
+              ) {
+                Icon(
+                  imageVector = Icons.Default.Tune,
+                  contentDescription = "Customize screen components",
+                  tint = cs.primary,
+                )
+              }
+            }
             if (isFavourite != null && onToggleFavourite != null) {
               IconButton(
                 onClick = {

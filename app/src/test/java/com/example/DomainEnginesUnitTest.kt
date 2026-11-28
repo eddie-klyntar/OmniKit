@@ -320,4 +320,206 @@ class DomainEnginesUnitTest {
     )
     assertFalse(badMulti.compatible)
   }
+
+  @Test
+  fun personalizationHierarchyWorkspaceOverridesAndSafetyLocksWork() {
+    val global = com.example.core.design.AppearanceConfig(
+      styleId = "material_you",
+      themeId = "classic_light",
+      densityMode = com.example.core.design.DensityMode.COMFORTABLE,
+    )
+    val customWs = com.example.core.personalization.WorkspaceConfig(
+      id = "ws_custom_test",
+      name = "Focus",
+      description = "Test workspace",
+      overrideStyleId = "neo_brutalism",
+      overrideThemeId = "cyber_neon",
+      overrideDensity = com.example.core.design.DensityMode.COMPACT,
+      overrideFontId = "jetbrains_mono",
+      overrideMotionPreset = com.example.core.personalization.MotionPresetMode.MINIMAL,
+      overrideDashboardLayout = com.example.core.personalization.DashboardLayoutMode.GRID_3,
+      overrideNavPresentation = com.example.core.personalization.NavPresentation.COMPACT_PILL_BAR,
+    )
+    val state = com.example.core.personalization.PersonalizationState(
+      activeWorkspaceId = "ws_custom_test",
+      workspaces = com.example.core.personalization.PersonalizationState.defaultWorkspaces() + customWs,
+      screenOverrides = mapOf(
+        "standard_calculator" to com.example.core.personalization.ScreenLayoutConfig(
+          screenId = "standard_calculator",
+          compactMode = true,
+          components = mapOf(
+            "calc_precision_bar" to com.example.core.personalization.ComponentOverride(
+              componentId = "calc_precision_bar",
+              visible = false,
+              size = com.example.core.personalization.ComponentSize.SMALL,
+            ),
+          ),
+        ),
+      ),
+    )
+
+    val resolvedCustom = com.example.core.personalization.PersonalizationResolver.resolve(global, state)
+    assertEquals("neo_brutalism", resolvedCustom.effectiveAppearance.styleId)
+    assertEquals("cyber_neon", resolvedCustom.effectiveAppearance.themeId)
+    assertEquals(com.example.core.design.DensityMode.COMPACT, resolvedCustom.effectiveDensity.globalDensity)
+    assertEquals("jetbrains_mono", resolvedCustom.effectiveTypography.globalFontId)
+    assertEquals(com.example.core.design.AnimationIntensity.MINIMAL, resolvedCustom.effectiveMotion.intensity)
+    assertEquals(com.example.core.personalization.DashboardLayoutMode.GRID_3, resolvedCustom.effectiveDashboard.layoutMode)
+    assertEquals(com.example.core.personalization.NavPresentation.COMPACT_PILL_BAR, resolvedCustom.effectiveNavigation.presentation)
+    assertFalse(resolvedCustom.isComponentVisible("standard_calculator", "calc_precision_bar"))
+
+    // Default workspace restores global appearance without workspace override pollution
+    val resolvedDefault = com.example.core.personalization.PersonalizationResolver.resolve(
+      global,
+      state.copy(activeWorkspaceId = "ws_default"),
+      systemAnimationsDisabled = true,
+    )
+    assertEquals("material_you", resolvedDefault.effectiveAppearance.styleId)
+    assertEquals("classic_light", resolvedDefault.effectiveAppearance.themeId)
+    // System reduced motion clamps motion automatically when respectSystemReducedMotion == true
+    assertEquals(com.example.core.design.AnimationIntensity.MINIMAL, resolvedDefault.effectiveMotion.intensity)
+    assertFalse(resolvedDefault.effectiveMotion.screenTransitionsEnabled)
+    assertFalse(resolvedDefault.effectiveMotion.cardEntranceEnabled)
+
+    // Safety locks: essential components must not have canHide = true
+    assertFalse(com.example.core.personalization.ComponentRegistry.findComponent("home", "home_search_card")!!.canHide)
+    assertFalse(com.example.core.personalization.ComponentRegistry.findComponent("home", "home_categories")!!.canHide)
+    assertFalse(com.example.core.personalization.ComponentRegistry.findComponent("standard_calculator", "calc_keypad_grid")!!.canHide)
+    assertFalse(com.example.core.personalization.ComponentRegistry.findComponent("word_counter", "tool_input_section")!!.canHide)
+  }
+
+  @Test
+  fun themeEngineGeneratorsContrastAndConversionWork() {
+    for (strategy in com.example.core.personalization.ThemeGenerationStrategy.entries) {
+      val gen = com.example.core.personalization.ThemeEngine.generateTheme(
+        id = "gen_${strategy.name}",
+        name = strategy.label,
+        seedColor = Color(0xFF3B5BDB),
+        strategy = strategy,
+        isOled = strategy == com.example.core.personalization.ThemeGenerationStrategy.MONOCHROMATIC,
+      )
+      val appTheme = com.example.core.personalization.ThemeEngine.toAppColorTheme(gen)
+      assertEquals(gen.id, appTheme.id)
+      if (gen.isOled) {
+        assertEquals(Color.Black, appTheme.darkScheme.background)
+        assertEquals(Color.Black, appTheme.darkScheme.surface)
+      }
+      val roundTrip = com.example.core.personalization.ThemeEngine.fromAppColorTheme(appTheme, "rt_${strategy.name}", "RT")
+      assertTrue(roundTrip.light.primaryHex.startsWith("#"))
+    }
+
+    val goodContrast = com.example.core.personalization.ThemeEngine.checkContrast(
+      com.example.core.personalization.ThemePaletteColors(
+        backgroundHex = "#FFFFFF",
+        surfaceHex = "#FFFFFF",
+        primaryTextHex = "#000000",
+        secondaryTextHex = "#495057",
+      ),
+    )
+    val primOnBg = goodContrast.first { it.pairName == "Primary Text on Background" }
+    assertEquals(21.0, primOnBg.ratio, 1e-3)
+    assertTrue(primOnBg.passesAA)
+    assertTrue(primOnBg.passesAAA)
+    assertEquals(null, primOnBg.suggestedFixHex)
+
+    val badContrast = com.example.core.personalization.ThemeEngine.checkContrast(
+      com.example.core.personalization.ThemePaletteColors(
+        backgroundHex = "#FFFFFF",
+        surfaceHex = "#FFFFFF",
+        primaryTextHex = "#DCDCDC",
+      ),
+    )
+    val failItem = badContrast.first { it.pairName == "Primary Text on Surface" }
+    assertFalse(failItem.passesAA)
+    assertTrue(failItem.suggestedFixHex != null)
+  }
+
+  @Test
+  fun personalizationJsonCodecRoundTripMigrationAndGuardsWork() {
+    val customTheme = com.example.core.personalization.ThemeEngine.generateTheme(
+      id = "theme_codec_test",
+      name = "Codec Test Theme",
+      seedColor = Color(0xFF0CA678),
+      strategy = com.example.core.personalization.ThemeGenerationStrategy.COMPLEMENTARY,
+      isOled = true,
+    )
+    val state = com.example.core.personalization.PersonalizationState(
+      customThemes = listOf(customTheme),
+      typography = com.example.core.personalization.TypographyConfig(
+        globalFontId = "space_grotesk",
+        fontScale = 1.15f,
+        tabularNumbers = true,
+      ),
+      icons = com.example.core.personalization.IconConfig(
+        family = com.example.core.personalization.IconFamily.DUOTONE,
+        customToolIcons = mapOf("standard_calculator" to "icon:sparkles"),
+      ),
+      dashboard = com.example.core.personalization.DashboardLayoutConfig(
+        layoutMode = com.example.core.personalization.DashboardLayoutMode.BENTO,
+      ),
+    )
+
+    val encoded = com.example.core.personalization.PersonalizationJsonCodec.encodeState(state)
+    val decoded = com.example.core.personalization.PersonalizationJsonCodec.decodeState(encoded).getOrThrow()
+    assertEquals(com.example.core.personalization.PERSONALIZATION_SCHEMA_VERSION, decoded.schemaVersion)
+    assertEquals("space_grotesk", decoded.typography.globalFontId)
+    assertEquals(1.15f, decoded.typography.fontScale, 1e-4f)
+    assertEquals(com.example.core.personalization.IconFamily.DUOTONE, decoded.icons.family)
+    assertEquals("icon:sparkles", decoded.icons.customToolIcons["standard_calculator"])
+    assertEquals(com.example.core.personalization.DashboardLayoutMode.BENTO, decoded.dashboard.layoutMode)
+    assertEquals(1, decoded.customThemes.size)
+    assertTrue(decoded.customThemes.first().isOled)
+
+    // Scoped round-trip for Theme & Workspace
+    val themeJson = com.example.core.personalization.PersonalizationJsonCodec.encodeSingleTheme(customTheme)
+    val themeImport = com.example.core.personalization.PersonalizationJsonCodec.decodeScopedImport(themeJson).getOrThrow()
+    assertEquals(com.example.core.personalization.ExportScope.THEME_ONLY, themeImport.scope)
+    assertEquals("Codec Test Theme", themeImport.theme?.name)
+
+    // Safety locks coerced even if malicious JSON sets visible=false on home_search_card or home nav destination
+    val maliciousJson = """
+      {
+        "omnikitPersonalization": true,
+        "schemaVersion": 1,
+        "navigation": {
+          "presentation": "BOTTOM_BAR",
+          "destinations": [
+            {"id": "home", "label": "Home", "iconKey": "home", "visible": false, "order": 0},
+            {"id": "settings", "label": "Settings", "iconKey": "settings", "visible": false, "order": 1}
+          ]
+        },
+        "screenOverrides": {
+          "home": {
+            "screenId": "home",
+            "components": {
+              "home_search_card": {"componentId": "home_search_card", "visible": false},
+              "home_categories": {"componentId": "home_categories", "visible": false}
+            }
+          }
+        }
+      }
+    """.trimIndent()
+    val migrated = com.example.core.personalization.PersonalizationJsonCodec.decodeState(maliciousJson).getOrThrow()
+    assertEquals(com.example.core.personalization.PERSONALIZATION_SCHEMA_VERSION, migrated.schemaVersion)
+    assertTrue(migrated.workspaces.size >= 6)
+    assertTrue(migrated.navigation.destinations.first { it.id == "home" }.visible)
+    assertTrue(migrated.navigation.destinations.first { it.id == "settings" }.visible)
+    assertTrue(migrated.screenOverrides["home"]!!.components["home_search_card"]!!.visible)
+    assertTrue(migrated.screenOverrides["home"]!!.components["home_categories"]!!.visible)
+
+    // Hex sanitization & malformed / oversized payload rejection
+    assertEquals("#3B5BDB", com.example.core.personalization.PersonalizationJsonCodec.sanitizeHex("javascript:alert(1)", "#3B5BDB"))
+    assertTrue(com.example.core.personalization.PersonalizationJsonCodec.decodeState("{not valid json").isFailure)
+    assertTrue(com.example.core.personalization.PersonalizationJsonCodec.decodeScopedImport("{\"hello\":1}").isFailure)
+
+    // Fonts & 9 Icon families catalog coverage
+    assertTrue(com.example.core.design.OmniFontCatalog.builtInFonts.size >= 14)
+    assertEquals(11, com.example.core.personalization.DashboardLayoutMode.entries.size)
+    assertEquals(9, com.example.core.personalization.IconFamily.entries.size)
+    for (fam in com.example.core.personalization.IconFamily.entries) {
+      val vec = com.example.core.personalization.IconResolver.resolveByKey("calc", fam)
+      assertTrue(vec.name.isNotBlank())
+    }
+  }
 }
+
