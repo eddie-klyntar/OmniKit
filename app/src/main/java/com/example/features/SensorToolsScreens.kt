@@ -6,6 +6,8 @@ import android.app.Activity
 import android.app.ActivityManager
 import android.content.Context
 import android.content.pm.PackageManager
+import android.graphics.Paint
+import android.graphics.Typeface
 import android.hardware.Sensor
 import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
@@ -20,7 +22,6 @@ import android.os.BatteryManager
 import android.os.Build
 import android.os.Environment
 import android.os.StatFs
-import android.util.DisplayMetrics
 import android.view.WindowManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -45,9 +46,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -62,10 +61,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
@@ -73,16 +75,19 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.core.design.LocalSemanticColors
+import com.example.core.design.MotionPreset
+import com.example.core.design.OmniBannerCard
+import com.example.core.design.OmniBannerKind
 import com.example.core.design.OmniButton
 import com.example.core.design.OmniCard
 import com.example.core.design.OmniCopyRow
 import com.example.core.design.OmniOutlinedButton
 import com.example.core.design.OmniSectionHeader
-import kotlinx.coroutines.Dispatchers
+import com.example.core.design.OmniSegmentedControl
+import com.example.core.design.OmniTextStyles
+import com.example.core.design.rememberOmniMotion
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
-import kotlinx.coroutines.launch
-import kotlin.math.PI
 import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.log10
@@ -93,13 +98,21 @@ import kotlin.math.sqrt
 @Composable
 fun DigitalCompassScreen() {
   val context = LocalContext.current
+  val motion = rememberOmniMotion()
   val sensorManager = remember { context.getSystemService(Context.SENSOR_SERVICE) as? SensorManager }
   val accel = remember { sensorManager?.getDefaultSensor(Sensor.TYPE_ACCELEROMETER) }
   val mag = remember { sensorManager?.getDefaultSensor(Sensor.TYPE_MAGNETIC_FIELD) }
   val available = accel != null && mag != null
 
   var azimuthDeg by remember { mutableFloatStateOf(0f) }
+  var unwrappedAngle by remember { mutableFloatStateOf(0f) }
   var accuracyLabel by remember { mutableStateOf("Initializing") }
+
+  LaunchedEffect(azimuthDeg) {
+    val target = -azimuthDeg
+    val delta = ((target - unwrappedAngle) % 360f + 540f) % 360f - 180f
+    unwrappedAngle += delta
+  }
 
   DisposableEffect(sensorManager, available) {
     if (!available || sensorManager == null) return@DisposableEffect onDispose {}
@@ -141,29 +154,50 @@ fun DigitalCompassScreen() {
     onDispose { sensorManager.unregisterListener(listener) }
   }
 
-  val animatedAngle by animateFloatAsState(targetValue = -azimuthDeg, label = "compass")
+  val animatedAngle by animateFloatAsState(
+    targetValue = unwrappedAngle,
+    animationSpec = motion.tweenSpec(MotionPreset.QUICK),
+    label = "compass",
+  )
   val cardinal = remember(azimuthDeg) {
     val dirs = listOf("N", "NE", "E", "SE", "S", "SW", "W", "NW")
     dirs[((azimuthDeg + 22.5f) / 45f).toInt() % 8]
   }
   val cs = MaterialTheme.colorScheme
+  val density = LocalDensity.current
 
   Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
     if (!available) {
-      OmniCard {
-        Text("Magnetometer or Accelerometer Unavailable", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold)
-        Spacer(Modifier.height(6.dp))
-        Text("This device does not expose both a magnetometer and accelerometer, so a real magnetic compass cannot be computed.")
-      }
+      OmniBannerCard(
+        title = "Magnetometer or Accelerometer Unavailable",
+        message = "This device does not expose both a magnetometer and accelerometer, so a real magnetic compass cannot be computed.",
+        kind = OmniBannerKind.ERROR,
+      )
     } else {
       OmniCard {
         Column(modifier = Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-          Text("${azimuthDeg.roundToInt()}° $cardinal (Magnetic North)", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, color = cs.primary)
+          Text(
+            "${azimuthDeg.roundToInt()}° $cardinal (Magnetic North)",
+            style = OmniTextStyles.tabularDisplay(MaterialTheme.typography.headlineSmall),
+            fontWeight = FontWeight.Bold,
+            color = cs.primary,
+          )
           Text("Sensor Accuracy: $accuracyLabel", style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
           Spacer(Modifier.height(16.dp))
-          Canvas(modifier = Modifier.size(250.dp)) {
+          val textPx = with(density) { 14.dp.toPx() }
+          val labelPaint = remember(cs.onSurface, cs.error, textPx) {
+            Paint().apply {
+              textAlign = Paint.Align.CENTER
+              textSize = textPx
+              typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+              isAntiAlias = true
+            }
+          }
+          Canvas(modifier = Modifier.size(260.dp)) {
             val r = size.minDimension / 2f
             drawCircle(cs.outline, radius = r - 4.dp.toPx(), style = Stroke(3.dp.toPx()))
+            // Fixed lubber triangle at top
+            drawLine(cs.primary, start = Offset(center.x, 0f), end = Offset(center.x, 14.dp.toPx()), strokeWidth = 4.dp.toPx(), cap = StrokeCap.Round)
             rotate(animatedAngle) {
               for (deg in 0 until 360 step 15) {
                 val rad = Math.toRadians(deg.toDouble() - 90.0)
@@ -176,8 +210,16 @@ fun DigitalCompassScreen() {
                   strokeWidth = if (deg % 90 == 0) 4.dp.toPx() else 2.dp.toPx(),
                 )
               }
-              drawLine(Color.Red, start = center, end = Offset(center.x, center.y - r * 0.68f), strokeWidth = 6.dp.toPx(), cap = StrokeCap.Round)
-              drawLine(cs.onSurfaceVariant, start = center, end = Offset(center.x, center.y + r * 0.68f), strokeWidth = 4.dp.toPx(), cap = StrokeCap.Round)
+              listOf(0 to "N", 90 to "E", 180 to "S", 270 to "W").forEach { (deg, lbl) ->
+                val rad = Math.toRadians(deg.toDouble() - 90.0)
+                val lr = r * 0.57f
+                val lx = center.x + (lr * cos(rad)).toFloat()
+                val ly = center.y + (lr * sin(rad)).toFloat() + textPx * 0.35f
+                labelPaint.color = if (lbl == "N") Color.Red.toArgb() else cs.onSurface.toArgb()
+                drawContext.canvas.nativeCanvas.drawText(lbl, lx, ly, labelPaint)
+              }
+              drawLine(Color.Red, start = center, end = Offset(center.x, center.y - r * 0.42f), strokeWidth = 6.dp.toPx(), cap = StrokeCap.Round)
+              drawLine(cs.onSurfaceVariant, start = center, end = Offset(center.x, center.y + r * 0.42f), strokeWidth = 4.dp.toPx(), cap = StrokeCap.Round)
             }
           }
           Spacer(Modifier.height(10.dp))
@@ -224,17 +266,29 @@ fun BubbleLevelScreen() {
 
   Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
     if (accel == null) {
-      OmniCard { Text("Accelerometer unavailable on this device.", color = cs.error) }
+      OmniBannerCard(
+        title = "Accelerometer Unavailable",
+        message = "This device does not expose an accelerometer sensor for tilt calculation.",
+        kind = OmniBannerKind.ERROR,
+      )
     } else {
-      OmniCard {
+      OmniCard(accentColor = if (isLevel) sem.success else null) {
         Column(modifier = Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-          Text(if (isLevel) "LEVEL" else "Tilt: X ${"%.1f".format(roll)}° • Y ${"%.1f".format(pitch)}°", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = if (isLevel) sem.success else cs.primary)
+          Text(
+            if (isLevel) "LEVEL" else "Tilt: X ${"%.1f".format(roll)}° • Y ${"%.1f".format(pitch)}°",
+            style = OmniTextStyles.tabularTitle(MaterialTheme.typography.headlineSmall),
+            fontWeight = FontWeight.Bold,
+            color = if (isLevel) sem.success else cs.primary,
+          )
           Spacer(Modifier.height(14.dp))
           Canvas(modifier = Modifier.size(220.dp)) {
             val r = size.minDimension / 2f
             drawCircle(cs.surfaceVariant, radius = r)
-            drawCircle(cs.outline, radius = r, style = Stroke(3.dp.toPx()))
-            drawCircle(cs.outline.copy(alpha = 0.5f), radius = r * 0.25f, style = Stroke(2.dp.toPx()))
+            if (isLevel) {
+              drawCircle(sem.success.copy(alpha = 0.16f), radius = r * 0.45f)
+            }
+            drawCircle(if (isLevel) sem.success else cs.outline, radius = r, style = Stroke(3.dp.toPx()))
+            drawCircle((if (isLevel) sem.success else cs.outline).copy(alpha = 0.6f), radius = r * 0.25f, style = Stroke(2.dp.toPx()))
             val bx = center.x + (roll / 45f).coerceIn(-1f, 1f) * (r * 0.78f)
             val by = center.y - (pitch / 45f).coerceIn(-1f, 1f) * (r * 0.78f)
             drawCircle(if (isLevel) sem.success else cs.primary, radius = 18.dp.toPx(), center = Offset(bx, by))
@@ -310,18 +364,51 @@ fun SoundLevelScreen() {
 
   val avgDb = if (samples.isEmpty()) 0f else samples.average().toFloat()
   val cs = MaterialTheme.colorScheme
+  val sem = LocalSemanticColors.current
 
   Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-    OmniCard {
-      if (!hasPermission) {
-        Text("Microphone permission is requested only to measure local ambient volume. Audio is never saved or uploaded.")
-        Spacer(Modifier.height(8.dp))
-        OmniButton(onClick = { permLauncher.launch(Manifest.permission.RECORD_AUDIO) }, modifier = Modifier.fillMaxWidth()) { Text("Grant Microphone Permission") }
-      } else {
-        Text("~${currentDb.roundToInt()} dB (Approx.)", style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Bold, color = cs.primary)
-        Text("Duration: ${elapsedSec}s • Min ${if (samples.isEmpty()) 0 else minDb.roundToInt()} • Avg ${avgDb.roundToInt()} • Max ${maxDb.roundToInt()} dB")
-        Spacer(Modifier.height(10.dp))
-        Canvas(modifier = Modifier.fillMaxWidth().height(120.dp)) {
+    if (!hasPermission) {
+      OmniBannerCard(
+        title = "Microphone Permission Needed",
+        message = "Microphone access is requested only to measure local ambient volume. Audio is never saved or uploaded.",
+        kind = OmniBannerKind.INFO,
+        actionLabel = "Grant Microphone Permission",
+        onAction = { permLauncher.launch(Manifest.permission.RECORD_AUDIO) },
+      )
+    } else {
+      OmniCard {
+        Text(
+          "~${currentDb.roundToInt()} dB (Approx.)",
+          style = OmniTextStyles.tabularDisplay(MaterialTheme.typography.displaySmall),
+          fontWeight = FontWeight.Bold,
+          color = if (currentDb > 85f) cs.error else if (currentDb > 70f) sem.warning else cs.primary,
+        )
+        Text(
+          "Duration: ${elapsedSec}s • Min ${if (samples.isEmpty()) 0 else minDb.roundToInt()} • Avg ${avgDb.roundToInt()} • Max ${maxDb.roundToInt()} dB",
+          style = OmniTextStyles.tabularBody(MaterialTheme.typography.bodyMedium),
+        )
+        Spacer(Modifier.height(12.dp))
+        Canvas(modifier = Modifier.fillMaxWidth().height(130.dp)) {
+          val maxBars = 36
+          val shown = samples.takeLast(maxBars)
+          if (shown.isNotEmpty()) {
+            val barW = (size.width / maxBars) * 0.65f
+            val step = size.width / maxBars
+            shown.forEachIndexed { idx, v ->
+              val frac = ((v - 20f) / 100f).coerceIn(0.06f, 1f)
+              val barH = size.height * frac
+              val col = when {
+                v > 85f -> cs.error
+                v > 70f -> sem.warning
+                else -> cs.primary
+              }
+              drawRect(
+                color = col.copy(alpha = 0.35f),
+                topLeft = Offset(idx * step, size.height - barH),
+                size = Size(barW, barH),
+              )
+            }
+          }
           if (samples.size >= 2) {
             val step = size.width / (samples.size - 1)
             samples.forEachIndexed { idx, v ->
@@ -338,9 +425,12 @@ fun SoundLevelScreen() {
           if (!isMeasuring) { minDb = 120f; maxDb = 0f; samples = emptyList(); elapsedSec = 0 }
           isMeasuring = !isMeasuring
         }, modifier = Modifier.fillMaxWidth()) { Text(if (isMeasuring) "Stop Measurement" else "Start Measurement") }
-        Spacer(Modifier.height(6.dp))
-        Text("Disclaimer: Smartphone microphones are uncalibrated; readings are approximate unless calibrated with reference equipment.", style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
       }
+      OmniBannerCard(
+        title = "Calibration Disclaimer",
+        message = "Smartphone microphones are uncalibrated; readings are approximate unless calibrated with reference equipment.",
+        kind = OmniBannerKind.INFO,
+      )
     }
   }
 }
@@ -453,24 +543,34 @@ fun FlashlightScreenLightScreen() {
   }
 
   Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-      FilterChip(selected = tab == 0, onClick = { tab = 0 }, label = { Text("Hardware Flashlight") })
-      FilterChip(selected = tab == 1, onClick = { tab = 1 }, label = { Text("Screen Light") })
-    }
+    OmniSegmentedControl(
+      options = listOf(0, 1),
+      selected = tab,
+      onSelect = { tab = it },
+      labelFor = { if (it == 0) "Hardware Flashlight" else "Screen Light" },
+    )
     if (tab == 0) {
-      OmniCard {
-        if (torchInfo == null) {
-          Text("No camera flash hardware detected on this device.", color = MaterialTheme.colorScheme.error)
-        } else {
-          if (batteryPct in 0..15) {
-            Text("Low battery ($batteryPct%): continuous flashlight use drains battery faster.", color = LocalSemanticColors.current.warning)
-          }
+      if (torchInfo == null) {
+        OmniBannerCard(
+          title = "Flash Hardware Unavailable",
+          message = "No camera flash hardware detected on this device. Try the Screen Light tab instead.",
+          kind = OmniBannerKind.ERROR,
+        )
+      } else {
+        if (batteryPct in 0..15) {
+          OmniBannerCard(
+            title = "Low Battery ($batteryPct%)",
+            message = "Continuous flashlight use drains remaining battery rapidly.",
+            kind = OmniBannerKind.WARNING,
+          )
+        }
+        OmniCard(accentColor = if (torchOn) MaterialTheme.colorScheme.primary else null) {
           OmniButton(onClick = { torchOn = !torchOn }, modifier = Modifier.fillMaxWidth()) {
             Text(if (torchOn) "Turn Flashlight OFF" else "Turn Flashlight ON")
           }
           if (maxStrength > 1) {
             Spacer(Modifier.height(8.dp))
-            Text("Brightness Level: $strength / $maxStrength")
+            Text("Brightness Level: $strength / $maxStrength", style = OmniTextStyles.tabularBody(MaterialTheme.typography.bodyMedium))
             Slider(value = strength.toFloat(), onValueChange = { strength = it.roundToInt() }, valueRange = 1f..maxStrength.toFloat())
           }
           Spacer(Modifier.height(8.dp))
@@ -479,15 +579,19 @@ fun FlashlightScreenLightScreen() {
               FilterChip(selected = patternMode == m, onClick = { patternMode = m }, label = { Text(m) })
             }
           }
-          if (patternMode != "Steady") {
-            Text("Photosensitivity Warning: Flashing light patterns may affect sensitive individuals.", style = MaterialTheme.typography.bodySmall, color = LocalSemanticColors.current.warning)
-          }
           Spacer(Modifier.height(6.dp))
           Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             listOf(0 to "No Timer", 30 to "30s", 60 to "1m", 300 to "5m").forEach { (sec, lbl) ->
               FilterChip(selected = autoOffSec == sec, onClick = { autoOffSec = sec }, label = { Text(lbl) })
             }
           }
+        }
+        if (patternMode != "Steady") {
+          OmniBannerCard(
+            title = "Photosensitivity Warning",
+            message = "Flashing light patterns may affect sensitive individuals.",
+            kind = OmniBannerKind.WARNING,
+          )
         }
       }
     } else {
@@ -499,7 +603,7 @@ fun FlashlightScreenLightScreen() {
             FilterChip(selected = screenColor == col, onClick = { screenColor = col }, label = { Text(lbl) })
           }
         }
-        Text("Brightness: ${(screenBrightness * 100).roundToInt()}%")
+        Text("Brightness: ${(screenBrightness * 100).roundToInt()}%", style = OmniTextStyles.tabularBody(MaterialTheme.typography.bodyMedium))
         Slider(value = screenBrightness, onValueChange = { screenBrightness = it }, valueRange = 0.1f..1f)
         OmniButton(onClick = { fullScreenActive = true }, modifier = Modifier.fillMaxWidth()) { Text("Launch Full-Screen Light") }
       }
@@ -620,10 +724,12 @@ fun DeviceHardwareInfoScreen() {
   val codecCount = runCatching { MediaCodecList(MediaCodecList.REGULAR_CODECS).codecInfos.size }.getOrDefault(0)
 
   Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-      FilterChip(selected = !advanced, onClick = { advanced = false }, label = { Text("Basic Info") })
-      FilterChip(selected = advanced, onClick = { advanced = true }, label = { Text("Advanced Specs") })
-    }
+    OmniSegmentedControl(
+      options = listOf(false, true),
+      selected = advanced,
+      onSelect = { advanced = it },
+      labelFor = { if (it) "Advanced Specs" else "Basic Info" },
+    )
     if (!advanced) {
       OmniCard {
         OmniCopyRow("Manufacturer", Build.MANUFACTURER)
@@ -634,15 +740,15 @@ fun DeviceHardwareInfoScreen() {
         Spacer(Modifier.height(6.dp))
         OmniCopyRow("Android Version", "Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})")
         Spacer(Modifier.height(6.dp))
-        OmniCopyRow("Screen Resolution", "${dm.widthPixels} × ${dm.heightPixels} px")
+        OmniCopyRow("Screen Resolution", "${dm.widthPixels} × ${dm.heightPixels} px", isMonospace = true)
         Spacer(Modifier.height(6.dp))
-        OmniCopyRow("Screen Density", "${dm.densityDpi} dpi (${dm.density}x)")
+        OmniCopyRow("Screen Density", "${dm.densityDpi} dpi (${dm.density}x)", isMonospace = true)
         Spacer(Modifier.height(6.dp))
-        OmniCopyRow("Refresh Rate", refreshHz?.let { "${it.roundToInt()} Hz" } ?: "Unavailable")
+        OmniCopyRow("Refresh Rate", refreshHz?.let { "${it.roundToInt()} Hz" } ?: "Unavailable", isMonospace = true)
         Spacer(Modifier.height(6.dp))
-        OmniCopyRow("RAM (Avail / Total)", "${memInfo.availMem / (1024 * 1024)} MB / ${memInfo.totalMem / (1024 * 1024)} MB")
+        OmniCopyRow("RAM (Avail / Total)", "${memInfo.availMem / (1024 * 1024)} MB / ${memInfo.totalMem / (1024 * 1024)} MB", isMonospace = true)
         Spacer(Modifier.height(6.dp))
-        OmniCopyRow("Internal Storage", "${statFs.availableBytes / (1024 * 1024 * 1024)} GB free / ${statFs.totalBytes / (1024 * 1024 * 1024)} GB total")
+        OmniCopyRow("Internal Storage", "${statFs.availableBytes / (1024 * 1024 * 1024)} GB free / ${statFs.totalBytes / (1024 * 1024 * 1024)} GB total", isMonospace = true)
         Spacer(Modifier.height(6.dp))
         val cap = bm?.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY) ?: -1
         val charging = bm?.isCharging ?: false
@@ -652,11 +758,11 @@ fun DeviceHardwareInfoScreen() {
       }
     } else {
       OmniCard {
-        OmniCopyRow("Supported ABIs", Build.SUPPORTED_ABIS.joinToString(", "))
+        OmniCopyRow("Supported ABIs", Build.SUPPORTED_ABIS.joinToString(", "), isMonospace = true)
         Spacer(Modifier.height(6.dp))
-        OmniCopyRow("Hardware / Board", "${Build.HARDWARE} / ${Build.BOARD}")
+        OmniCopyRow("Hardware / Board", "${Build.HARDWARE} / ${Build.BOARD}", isMonospace = true)
         Spacer(Modifier.height(6.dp))
-        OmniCopyRow("OpenGL ES Version", glVersion)
+        OmniCopyRow("OpenGL ES Version", glVersion, isMonospace = true)
         Spacer(Modifier.height(6.dp))
         OmniCopyRow("Vulkan Feature", if (hasVulkan) "Supported" else "Not Advertised")
         Spacer(Modifier.height(6.dp))
@@ -664,7 +770,7 @@ fun DeviceHardwareInfoScreen() {
         Spacer(Modifier.height(6.dp))
         OmniCopyRow("Media Codecs", "$codecCount codecs registered")
         Spacer(Modifier.height(6.dp))
-        OmniCopyRow("Build Fingerprint", Build.DISPLAY)
+        OmniCopyRow("Build Fingerprint", Build.DISPLAY, isMonospace = true)
       }
       OmniCard {
         OmniSectionHeader("Detected Hardware Sensors (${sensors.size})")

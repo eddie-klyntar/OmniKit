@@ -6,6 +6,7 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.floatPreferencesKey
+import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
@@ -13,6 +14,7 @@ import com.example.core.catalog.ToolCategory
 import com.example.core.design.AnimationIntensity
 import com.example.core.design.AppearanceConfig
 import com.example.core.design.DensityMode
+import com.example.core.design.HapticIntensity
 import com.example.core.design.StyleFontChoice
 import com.example.core.design.ThemeMode
 import kotlinx.coroutines.flow.Flow
@@ -40,6 +42,12 @@ data class UserPrefsSnapshot(
   val searchHistory: List<String> = emptyList(),
   val dashboardSectionOrder: List<String> = DashboardSection.entries.map { it.id },
   val categoryOrder: List<String> = ToolCategory.entries.map { it.id },
+  val dashboardGridCompact: Boolean = false,
+  val defaultUse24HourClock: Boolean = false,
+  val defaultDecimalPlaces: Int = 4,
+  val defaultUnitMetric: Boolean = true,
+  val defaultCurrencyCode: String = "USD",
+  val dismissedHintToolIds: Set<String> = emptySet(),
   val rulerCalibratedPpi: Float = 0f,
   val currencyCacheJson: String = "",
   val currencyLastUpdatedMs: Long = 0L,
@@ -61,7 +69,9 @@ class PreferencesRepository(private val context: Context) {
     val CORNER_OVERRIDE = floatPreferencesKey("corner_override")
     val ANIMATION_INTENSITY = stringPreferencesKey("animation_intensity")
     val HAPTICS = booleanPreferencesKey("haptics")
+    val HAPTIC_INTENSITY = stringPreferencesKey("haptic_intensity")
     val SOUND_FEEDBACK = booleanPreferencesKey("sound_feedback")
+    val SOUND_VOLUME_PERCENT = intPreferencesKey("sound_volume_percent")
 
     val FAVOURITES = stringPreferencesKey("favourites")
     val QUICK_SHORTCUTS = stringPreferencesKey("quick_shortcuts")
@@ -72,6 +82,12 @@ class PreferencesRepository(private val context: Context) {
     val SEARCH_HISTORY = stringPreferencesKey("search_history")
     val DASHBOARD_ORDER = stringPreferencesKey("dashboard_order")
     val CATEGORY_ORDER = stringPreferencesKey("category_order")
+    val DASHBOARD_GRID_COMPACT = booleanPreferencesKey("dashboard_grid_compact")
+    val DEFAULT_24H_CLOCK = booleanPreferencesKey("default_24h_clock")
+    val DEFAULT_DECIMAL_PLACES = intPreferencesKey("default_decimal_places")
+    val DEFAULT_UNIT_METRIC = booleanPreferencesKey("default_unit_metric")
+    val DEFAULT_CURRENCY_CODE = stringPreferencesKey("default_currency_code")
+    val DISMISSED_HINTS = stringPreferencesKey("dismissed_hints")
     val RULER_PPI = floatPreferencesKey("ruler_ppi")
     val CURRENCY_CACHE = stringPreferencesKey("currency_cache")
     val CURRENCY_UPDATED = longPreferencesKey("currency_updated")
@@ -81,10 +97,10 @@ class PreferencesRepository(private val context: Context) {
     val ONBOARDING_DISMISSED = booleanPreferencesKey("onboarding_dismissed")
   }
 
-  val prefsFlow: Flow<UserPrefsSnapshot> = context.omniDataStore.data.map { p ->
+  private fun parseAppearance(p: Preferences): AppearanceConfig {
     val cornerRaw = p[Keys.CORNER_OVERRIDE] ?: -1f
     val fontRaw = p[Keys.FONT_OVERRIDE] ?: ""
-    val appearance = AppearanceConfig(
+    return AppearanceConfig(
       styleId = p[Keys.STYLE_ID] ?: "material_you",
       themeId = p[Keys.THEME_ID] ?: "classic_light",
       themeMode = p[Keys.THEME_MODE]?.let { runCatching { ThemeMode.valueOf(it) }.getOrNull() } ?: ThemeMode.SYSTEM,
@@ -93,16 +109,20 @@ class PreferencesRepository(private val context: Context) {
       fontScale = p[Keys.FONT_SCALE] ?: 1.0f,
       densityMode = p[Keys.DENSITY_MODE]?.let { runCatching { DensityMode.valueOf(it) }.getOrNull() } ?: DensityMode.COMFORTABLE,
       cornerOverrideDp = cornerRaw.takeIf { it >= 0f },
-      animationIntensity = p[Keys.ANIMATION_INTENSITY]?.let { runCatching { AnimationIntensity.valueOf(it) }.getOrNull() } ?: AnimationIntensity.BALANCED,
+      animationIntensity = AnimationIntensity.fromSerialized(p[Keys.ANIMATION_INTENSITY]),
       hapticsEnabled = p[Keys.HAPTICS] ?: true,
+      hapticIntensity = p[Keys.HAPTIC_INTENSITY]?.let { runCatching { HapticIntensity.valueOf(it) }.getOrNull() } ?: HapticIntensity.MEDIUM,
       soundFeedbackEnabled = p[Keys.SOUND_FEEDBACK] ?: false,
+      soundVolumePercent = (p[Keys.SOUND_VOLUME_PERCENT] ?: 40).coerceIn(0, 100),
     )
+  }
 
+  val prefsFlow: Flow<UserPrefsSnapshot> = context.omniDataStore.data.map { p ->
     val defaultFavs = listOf("standard_calculator", "unit_converter", "password_generator", "qr_generator")
     val defaultShortcuts = listOf("standard_calculator", "currency_converter", "word_counter", "countdown_timer")
 
     UserPrefsSnapshot(
-      appearance = appearance,
+      appearance = parseAppearance(p),
       favouriteIds = p[Keys.FAVOURITES]?.split("|")?.filter { it.isNotEmpty() } ?: defaultFavs,
       quickShortcutIds = p[Keys.QUICK_SHORTCUTS]?.split("|")?.filter { it.isNotEmpty() } ?: defaultShortcuts,
       recentIds = p[Keys.RECENTS]?.split("|")?.filter { it.isNotEmpty() } ?: emptyList(),
@@ -114,6 +134,12 @@ class PreferencesRepository(private val context: Context) {
         ?: DashboardSection.entries.map { it.id },
       categoryOrder = p[Keys.CATEGORY_ORDER]?.split("|")?.filter { it.isNotEmpty() }
         ?: ToolCategory.entries.map { it.id },
+      dashboardGridCompact = p[Keys.DASHBOARD_GRID_COMPACT] ?: false,
+      defaultUse24HourClock = p[Keys.DEFAULT_24H_CLOCK] ?: false,
+      defaultDecimalPlaces = (p[Keys.DEFAULT_DECIMAL_PLACES] ?: 4).coerceIn(2, 6),
+      defaultUnitMetric = p[Keys.DEFAULT_UNIT_METRIC] ?: true,
+      defaultCurrencyCode = p[Keys.DEFAULT_CURRENCY_CODE] ?: "USD",
+      dismissedHintToolIds = p[Keys.DISMISSED_HINTS]?.split("|")?.filter { it.isNotEmpty() }?.toSet() ?: emptySet(),
       rulerCalibratedPpi = p[Keys.RULER_PPI] ?: 0f,
       currencyCacheJson = p[Keys.CURRENCY_CACHE] ?: "",
       currencyLastUpdatedMs = p[Keys.CURRENCY_UPDATED] ?: 0L,
@@ -138,20 +164,7 @@ class PreferencesRepository(private val context: Context) {
 
   suspend fun updateAppearance(transform: (AppearanceConfig) -> AppearanceConfig) {
     context.omniDataStore.edit { p ->
-      val current = AppearanceConfig(
-        styleId = p[Keys.STYLE_ID] ?: "material_you",
-        themeId = p[Keys.THEME_ID] ?: "classic_light",
-        themeMode = p[Keys.THEME_MODE]?.let { runCatching { ThemeMode.valueOf(it) }.getOrNull() } ?: ThemeMode.SYSTEM,
-        useDynamicColor = p[Keys.DYNAMIC_COLOR] ?: false,
-        fontOverride = (p[Keys.FONT_OVERRIDE] ?: "").takeIf { it.isNotEmpty() }?.let { runCatching { StyleFontChoice.valueOf(it) }.getOrNull() },
-        fontScale = p[Keys.FONT_SCALE] ?: 1.0f,
-        densityMode = p[Keys.DENSITY_MODE]?.let { runCatching { DensityMode.valueOf(it) }.getOrNull() } ?: DensityMode.COMFORTABLE,
-        cornerOverrideDp = (p[Keys.CORNER_OVERRIDE] ?: -1f).takeIf { it >= 0f },
-        animationIntensity = p[Keys.ANIMATION_INTENSITY]?.let { runCatching { AnimationIntensity.valueOf(it) }.getOrNull() } ?: AnimationIntensity.BALANCED,
-        hapticsEnabled = p[Keys.HAPTICS] ?: true,
-        soundFeedbackEnabled = p[Keys.SOUND_FEEDBACK] ?: false,
-      )
-      val next = transform(current)
+      val next = transform(parseAppearance(p))
       p[Keys.STYLE_ID] = next.styleId
       p[Keys.THEME_ID] = next.themeId
       p[Keys.THEME_MODE] = next.themeMode.name
@@ -162,8 +175,14 @@ class PreferencesRepository(private val context: Context) {
       p[Keys.CORNER_OVERRIDE] = next.cornerOverrideDp ?: -1f
       p[Keys.ANIMATION_INTENSITY] = next.animationIntensity.name
       p[Keys.HAPTICS] = next.hapticsEnabled
+      p[Keys.HAPTIC_INTENSITY] = next.hapticIntensity.name
       p[Keys.SOUND_FEEDBACK] = next.soundFeedbackEnabled
+      p[Keys.SOUND_VOLUME_PERCENT] = next.soundVolumePercent.coerceIn(0, 100)
     }
+  }
+
+  suspend fun resetAppearanceDefaults() {
+    updateAppearance { AppearanceConfig() }
   }
 
   suspend fun toggleFavourite(toolId: String) {
@@ -250,7 +269,40 @@ class PreferencesRepository(private val context: Context) {
       p[Keys.HIDDEN_CATEGORIES] = ""
       p[Keys.DASHBOARD_ORDER] = DashboardSection.entries.joinToString("|") { it.id }
       p[Keys.CATEGORY_ORDER] = ToolCategory.entries.joinToString("|") { it.id }
+      p[Keys.DASHBOARD_GRID_COMPACT] = false
     }
+  }
+
+  suspend fun setDashboardGridCompact(compact: Boolean) {
+    context.omniDataStore.edit { p -> p[Keys.DASHBOARD_GRID_COMPACT] = compact }
+  }
+
+  suspend fun setDefaultUse24HourClock(use24: Boolean) {
+    context.omniDataStore.edit { p -> p[Keys.DEFAULT_24H_CLOCK] = use24 }
+  }
+
+  suspend fun setDefaultDecimalPlaces(places: Int) {
+    context.omniDataStore.edit { p -> p[Keys.DEFAULT_DECIMAL_PLACES] = places.coerceIn(2, 6) }
+  }
+
+  suspend fun setDefaultUnitMetric(metric: Boolean) {
+    context.omniDataStore.edit { p -> p[Keys.DEFAULT_UNIT_METRIC] = metric }
+  }
+
+  suspend fun setDefaultCurrencyCode(code: String) {
+    context.omniDataStore.edit { p -> p[Keys.DEFAULT_CURRENCY_CODE] = code }
+  }
+
+  suspend fun dismissToolHint(toolId: String) {
+    context.omniDataStore.edit { p ->
+      val set = (p[Keys.DISMISSED_HINTS] ?: "").split("|").filter { it.isNotEmpty() }.toMutableSet()
+      set.add(toolId)
+      p[Keys.DISMISSED_HINTS] = set.joinToString("|")
+    }
+  }
+
+  suspend fun resetToolHints() {
+    context.omniDataStore.edit { p -> p[Keys.DISMISSED_HINTS] = "" }
   }
 
   suspend fun setRulerPpi(ppi: Float) {

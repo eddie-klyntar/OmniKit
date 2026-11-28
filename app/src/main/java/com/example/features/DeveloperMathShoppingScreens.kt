@@ -34,16 +34,18 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import com.example.core.design.LocalSemanticColors
+import com.example.core.design.OmniBannerCard
+import com.example.core.design.OmniBannerKind
 import com.example.core.design.OmniButton
 import com.example.core.design.OmniCard
 import com.example.core.design.OmniCopyRow
 import com.example.core.design.OmniOutlinedButton
 import com.example.core.design.OmniSectionHeader
+import com.example.core.design.OmniSegmentedControl
+import com.example.core.design.OmniTextStyles
 import com.example.domain.CalculatorEngine
 import com.example.domain.FormatterEngine
 import com.example.domain.MathStatsFinanceEngine
@@ -77,23 +79,31 @@ fun JsonFormatterScreen() {
         modifier = Modifier.fillMaxWidth().testTag("json_input"),
       )
       Spacer(Modifier.height(8.dp))
-      Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-        FilterChip(selected = !minify && indent == 2, onClick = { minify = false; indent = 2 }, label = { Text("2 spaces") })
-        FilterChip(selected = !minify && indent == 4, onClick = { minify = false; indent = 4 }, label = { Text("4 spaces") })
-        FilterChip(selected = minify, onClick = { minify = true }, label = { Text("Minify") })
-      }
+      OmniSegmentedControl(
+        options = listOf("2 spaces", "4 spaces", "Minify"),
+        selected = when {
+          minify -> "Minify"
+          indent == 4 -> "4 spaces"
+          else -> "2 spaces"
+        },
+        onSelect = { opt ->
+          when (opt) {
+            "Minify" -> minify = true
+            "4 spaces" -> { minify = false; indent = 4 }
+            else -> { minify = false; indent = 2 }
+          }
+        },
+        labelFor = { it },
+      )
     }
 
     result.onSuccess { formatted ->
+      OmniBannerCard("Valid JSON", "Formatted and validated locally.", OmniBannerKind.SUCCESS)
       OmniCard {
-        Text("Valid JSON", color = LocalSemanticColors.current.success, fontWeight = FontWeight.Bold)
-        Spacer(Modifier.height(6.dp))
-        OmniCopyRow("Formatted JSON", formatted)
+        OmniCopyRow("Formatted JSON", formatted, isMonospace = true)
       }
     }.onFailure { err ->
-      OmniCard {
-        Text("Invalid JSON: ${err.message}", color = MaterialTheme.colorScheme.error)
-      }
+      OmniBannerCard("Invalid JSON", err.message ?: "Syntax error in JSON input.", OmniBannerKind.ERROR)
     }
   }
 }
@@ -117,19 +127,20 @@ fun XmlFormatterScreen() {
         modifier = Modifier.fillMaxWidth().testTag("xml_input"),
       )
       Spacer(Modifier.height(8.dp))
-      Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        FilterChip(selected = indent == 2, onClick = { indent = 2 }, label = { Text("Indent 2") })
-        FilterChip(selected = indent == 4, onClick = { indent = 4 }, label = { Text("Indent 4") })
-      }
+      OmniSegmentedControl(
+        options = listOf(2, 4),
+        selected = indent,
+        onSelect = { indent = it },
+        labelFor = { "Indent $it" },
+      )
     }
     result.onSuccess { xml ->
+      OmniBannerCard("Valid XML", "Formatted and validated locally.", OmniBannerKind.SUCCESS)
       OmniCard {
-        Text("Valid XML", color = LocalSemanticColors.current.success, fontWeight = FontWeight.Bold)
-        Spacer(Modifier.height(6.dp))
-        OmniCopyRow("Formatted XML", xml)
+        OmniCopyRow("Formatted XML", xml, isMonospace = true)
       }
     }.onFailure { err ->
-      OmniCard { Text("Invalid XML: ${err.message}", color = MaterialTheme.colorScheme.error) }
+      OmniBannerCard("Invalid XML", err.message ?: "Syntax error in XML input.", OmniBannerKind.ERROR)
     }
   }
 }
@@ -211,16 +222,23 @@ fun CsvToJsonScreen() {
     OmniCard {
       OutlinedTextField(value = csvText, onValueChange = { csvText = it }, label = { Text("CSV Input (first row = headers)") }, minLines = 5, modifier = Modifier.fillMaxWidth())
       Spacer(Modifier.height(6.dp))
-      Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        FilterChip(selected = delimiter == ',', onClick = { delimiter = ',' }, label = { Text("Comma") })
-        FilterChip(selected = delimiter == ';', onClick = { delimiter = ';' }, label = { Text("Semicolon") })
-        FilterChip(selected = delimiter == '\t', onClick = { delimiter = '\t' }, label = { Text("Tab") })
-      }
+      OmniSegmentedControl(
+        options = listOf(',', ';', '\t'),
+        selected = delimiter,
+        onSelect = { delimiter = it },
+        labelFor = {
+          when (it) {
+            ',' -> "Comma"
+            ';' -> "Semicolon"
+            else -> "Tab"
+          }
+        },
+      )
     }
     jsonResult.onSuccess { json ->
-      OmniCard { OmniCopyRow("JSON Output", json) }
+      OmniCard { OmniCopyRow("JSON Output", json, isMonospace = true) }
     }.onFailure { err ->
-      OmniCard { Text("Error: ${err.message}", color = MaterialTheme.colorScheme.error) }
+      OmniBannerCard("CSV Conversion Error", err.message ?: "Unable to parse CSV input.", OmniBannerKind.ERROR)
     }
   }
 }
@@ -238,9 +256,9 @@ fun XmlToJsonScreen() {
       OutlinedTextField(value = xmlText, onValueChange = { xmlText = it }, label = { Text("XML Input") }, minLines = 5, modifier = Modifier.fillMaxWidth())
     }
     jsonResult.onSuccess { json ->
-      OmniCard { OmniCopyRow("JSON Output", json) }
+      OmniCard { OmniCopyRow("JSON Output", json, isMonospace = true) }
     }.onFailure { err ->
-      OmniCard { Text("Invalid XML: ${err.message}", color = MaterialTheme.colorScheme.error) }
+      OmniBannerCard("Invalid XML", err.message ?: "Unable to parse XML input.", OmniBannerKind.ERROR)
     }
   }
 }
@@ -293,7 +311,7 @@ fun UuidGeneratorScreen() {
     }
 
     OmniCard {
-      OmniCopyRow("All Generated", list.joinToString("\n"))
+      OmniCopyRow("All Generated", list.joinToString("\n"), isMonospace = true)
     }
   }
 }
@@ -335,16 +353,16 @@ fun TimestampConverterScreen() {
 
     if (info != null) {
       OmniCard {
-        OmniCopyRow("Epoch Seconds", info.epochSeconds.toString())
+        OmniCopyRow("Epoch Seconds", info.epochSeconds.toString(), isMonospace = true)
         Spacer(Modifier.height(6.dp))
-        OmniCopyRow("Epoch Millis", info.epochMillis.toString())
+        OmniCopyRow("Epoch Millis", info.epochMillis.toString(), isMonospace = true)
         Spacer(Modifier.height(6.dp))
-        OmniCopyRow("ISO-8601 (UTC)", info.isoUtc)
+        OmniCopyRow("ISO-8601 (UTC)", info.isoUtc, isMonospace = true)
         Spacer(Modifier.height(6.dp))
-        OmniCopyRow("Local Time", info.localFormatted)
+        OmniCopyRow("Local Time", info.localFormatted, isMonospace = true)
       }
     } else {
-      OmniCard { Text("Enter a valid integer epoch timestamp.", color = MaterialTheme.colorScheme.error) }
+      OmniBannerCard("Invalid Timestamp", "Enter a valid integer epoch timestamp.", OmniBannerKind.ERROR)
     }
   }
 }
@@ -381,7 +399,11 @@ fun RegexTesterScreen() {
 
     matches.onSuccess { list ->
       OmniCard {
-        Text("Matches Found: ${list.size}", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+        Text(
+          "Matches Found: ${list.size}",
+          style = OmniTextStyles.tabularTitle(MaterialTheme.typography.titleSmall),
+          color = MaterialTheme.colorScheme.primary,
+        )
         Spacer(Modifier.height(6.dp))
         if (list.isEmpty()) {
           Text("No matches.", style = MaterialTheme.typography.bodySmall)
@@ -390,13 +412,13 @@ fun RegexTesterScreen() {
             Text(
               "#${m.index} [${m.start}..${m.end}]: ${m.value}" +
                 if (m.groups.isNotEmpty()) "  Groups: ${m.groups}" else "",
-              style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
+              style = OmniTextStyles.monoCode(MaterialTheme.typography.bodySmall),
             )
           }
         }
       }
     }.onFailure { err ->
-      OmniCard { Text("Regex Error: ${err.message}", color = MaterialTheme.colorScheme.error) }
+      OmniBannerCard("Regex Error", err.message ?: "Invalid regular expression.", OmniBannerKind.ERROR)
     }
   }
 }
@@ -424,20 +446,20 @@ fun StatisticsCalculatorScreen() {
     }
     stats.onSuccess { s ->
       OmniCard {
-        OmniCopyRow("Count", s.count.toString())
+        OmniCopyRow("Count", s.count.toString(), isMonospace = true)
         Spacer(Modifier.height(4.dp))
-        OmniCopyRow("Sum", CalculatorEngine.formatNumber(s.sum))
+        OmniCopyRow("Sum", CalculatorEngine.formatNumber(s.sum), isMonospace = true)
         Spacer(Modifier.height(4.dp))
-        OmniCopyRow("Mean (Average)", CalculatorEngine.formatNumber(s.mean))
+        OmniCopyRow("Mean (Average)", CalculatorEngine.formatNumber(s.mean), isMonospace = true)
         Spacer(Modifier.height(4.dp))
-        OmniCopyRow("Median", CalculatorEngine.formatNumber(s.median))
+        OmniCopyRow("Median", CalculatorEngine.formatNumber(s.median), isMonospace = true)
         Spacer(Modifier.height(4.dp))
-        OmniCopyRow("Mode", if (s.modes.isEmpty()) "No repeated values" else s.modes.joinToString { CalculatorEngine.formatNumber(it) })
+        OmniCopyRow("Mode", if (s.modes.isEmpty()) "No repeated values" else s.modes.joinToString { CalculatorEngine.formatNumber(it) }, isMonospace = true)
         Spacer(Modifier.height(4.dp))
-        OmniCopyRow("Min / Max / Range", "${CalculatorEngine.formatNumber(s.min)} / ${CalculatorEngine.formatNumber(s.max)} / ${CalculatorEngine.formatNumber(s.range)}")
+        OmniCopyRow("Min / Max / Range", "${CalculatorEngine.formatNumber(s.min)} / ${CalculatorEngine.formatNumber(s.max)} / ${CalculatorEngine.formatNumber(s.range)}", isMonospace = true)
       }
     }.onFailure { err ->
-      OmniCard { Text(err.message ?: "Enter numbers", color = MaterialTheme.colorScheme.error) }
+      OmniBannerCard("Invalid Dataset", err.message ?: "Enter numeric values separated by commas or spaces.", OmniBannerKind.ERROR)
     }
   }
 }
@@ -458,20 +480,20 @@ fun VarianceStdDevScreen() {
     stats.onSuccess { s ->
       val sem = if (s.count > 0) s.sampleStdDev / sqrt(s.count.toDouble()) else 0.0
       OmniCard {
-        OmniCopyRow("Mean", CalculatorEngine.formatNumber(s.mean))
+        OmniCopyRow("Mean", CalculatorEngine.formatNumber(s.mean), isMonospace = true)
         Spacer(Modifier.height(4.dp))
-        OmniCopyRow("Population Variance (σ²)", CalculatorEngine.formatNumber(s.popVariance))
+        OmniCopyRow("Population Variance (σ²)", CalculatorEngine.formatNumber(s.popVariance), isMonospace = true)
         Spacer(Modifier.height(4.dp))
-        OmniCopyRow("Population Std Dev (σ)", CalculatorEngine.formatNumber(s.popStdDev))
+        OmniCopyRow("Population Std Dev (σ)", CalculatorEngine.formatNumber(s.popStdDev), isMonospace = true)
         Spacer(Modifier.height(4.dp))
-        OmniCopyRow("Sample Variance (s²)", CalculatorEngine.formatNumber(s.sampleVariance))
+        OmniCopyRow("Sample Variance (s²)", CalculatorEngine.formatNumber(s.sampleVariance), isMonospace = true)
         Spacer(Modifier.height(4.dp))
-        OmniCopyRow("Sample Std Dev (s)", CalculatorEngine.formatNumber(s.sampleStdDev))
+        OmniCopyRow("Sample Std Dev (s)", CalculatorEngine.formatNumber(s.sampleStdDev), isMonospace = true)
         Spacer(Modifier.height(4.dp))
-        OmniCopyRow("Standard Error (SE)", CalculatorEngine.formatNumber(sem))
+        OmniCopyRow("Standard Error (SE)", CalculatorEngine.formatNumber(sem), isMonospace = true)
       }
     }.onFailure { err ->
-      OmniCard { Text(err.message ?: "Enter numbers", color = MaterialTheme.colorScheme.error) }
+      OmniBannerCard("Invalid Dataset", err.message ?: "Enter numeric values separated by commas or spaces.", OmniBannerKind.ERROR)
     }
   }
 }
@@ -500,10 +522,12 @@ fun GpaCalculatorScreen() {
     verticalArrangement = Arrangement.spacedBy(12.dp),
   ) {
     OmniCard {
-      Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        FilterChip(selected = maxScale == "4.0", onClick = { maxScale = "4.0" }, label = { Text("4.0 Scale") })
-        FilterChip(selected = maxScale == "10.0", onClick = { maxScale = "10.0" }, label = { Text("10.0 CGPA") })
-      }
+      OmniSegmentedControl(
+        options = listOf("4.0", "10.0"),
+        selected = maxScale,
+        onSelect = { maxScale = it },
+        labelFor = { if (it == "4.0") "4.0 Scale" else "10.0 CGPA" },
+      )
       Spacer(Modifier.height(8.dp))
       courses.forEachIndexed { idx, row ->
         Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -522,9 +546,9 @@ fun GpaCalculatorScreen() {
     }
 
     OmniCard {
-      OmniCopyRow("Weighted GPA", "${"%.3f".format(gpa)} / $maxScale")
+      OmniCopyRow("Weighted GPA", "${"%.3f".format(gpa)} / $maxScale", isMonospace = true)
       Spacer(Modifier.height(6.dp))
-      OmniCopyRow("Total Credits", CalculatorEngine.formatNumber(totalCredits))
+      OmniCopyRow("Total Credits", CalculatorEngine.formatNumber(totalCredits), isMonospace = true)
     }
   }
 }
@@ -569,11 +593,11 @@ fun ExamMarksScreen() {
     }
 
     OmniCard {
-      OmniCopyRow("Current Percentage", "${"%.2f".format(pct)}%")
+      OmniCopyRow("Current Percentage", "${"%.2f".format(pct)}%", isMonospace = true)
       Spacer(Modifier.height(6.dp))
       OmniCopyRow("Grade", letter)
       Spacer(Modifier.height(6.dp))
-      OmniCopyRow("Marks Needed in Next Exam", "${"%.1f".format(neededInNext)} / $upcomingMax")
+      OmniCopyRow("Marks Needed in Next Exam", "${"%.1f".format(neededInNext)} / $upcomingMax", isMonospace = true)
     }
   }
 }
@@ -606,9 +630,9 @@ fun BillSplitterScreen() {
       }
     }
     OmniCard {
-      OmniCopyRow("Grand Total (incl. Tax & Tip)", "${"%.2f".format(total)}")
+      OmniCopyRow("Grand Total (incl. Tax & Tip)", "${"%.2f".format(total)}", isMonospace = true)
       Spacer(Modifier.height(6.dp))
-      OmniCopyRow("Per Person Share", "${"%.2f".format(each)}")
+      OmniCopyRow("Per Person Share", "${"%.2f".format(each)}", isMonospace = true)
     }
   }
 }
@@ -635,10 +659,12 @@ fun FuelCostScreen() {
     verticalArrangement = Arrangement.spacedBy(12.dp),
   ) {
     OmniCard {
-      Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        FilterChip(selected = metric, onClick = { metric = true }, label = { Text("km & Litres") })
-        FilterChip(selected = !metric, onClick = { metric = false }, label = { Text("Miles & Gallons") })
-      }
+      OmniSegmentedControl(
+        options = listOf(true, false),
+        selected = metric,
+        onSelect = { metric = it },
+        labelFor = { if (it) "km & Litres" else "Miles & Gallons" },
+      )
       Spacer(Modifier.height(8.dp))
       OutlinedTextField(value = distanceStr, onValueChange = { distanceStr = it }, label = { Text(if (metric) "Trip Distance (km)" else "Trip Distance (miles)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.fillMaxWidth())
       Spacer(Modifier.height(8.dp))
@@ -651,13 +677,13 @@ fun FuelCostScreen() {
     }
 
     OmniCard {
-      OmniCopyRow("Fuel Required", "${"%.2f".format(fuelNeeded)} ${if (metric) "L" else "gal"}")
+      OmniCopyRow("Fuel Required", "${"%.2f".format(fuelNeeded)} ${if (metric) "L" else "gal"}", isMonospace = true)
       Spacer(Modifier.height(6.dp))
-      OmniCopyRow("Total Fuel Cost", "${"%.2f".format(totalCost)}")
+      OmniCopyRow("Total Fuel Cost", "${"%.2f".format(totalCost)}", isMonospace = true)
       Spacer(Modifier.height(6.dp))
-      OmniCopyRow("Cost per ${if (metric) "km" else "mile"}", "${"%.2f".format(perKm)}")
+      OmniCopyRow("Cost per ${if (metric) "km" else "mile"}", "${"%.2f".format(perKm)}", isMonospace = true)
       Spacer(Modifier.height(6.dp))
-      OmniCopyRow("Cost per Person ($pax)", "${"%.2f".format(totalCost / pax)}")
+      OmniCopyRow("Cost per Person ($pax)", "${"%.2f".format(totalCost / pax)}", isMonospace = true)
     }
   }
 }
@@ -704,9 +730,9 @@ fun ElectricityBillScreen() {
     }
 
     OmniCard {
-      OmniCopyRow("Billable Units", "${"%.2f".format(units)} kWh")
+      OmniCopyRow("Billable Units", "${"%.2f".format(units)} kWh", isMonospace = true)
       Spacer(Modifier.height(6.dp))
-      OmniCopyRow("Estimated Total Bill", "${"%.2f".format(totalBill)}")
+      OmniCopyRow("Estimated Total Bill", "${"%.2f".format(totalBill)}", isMonospace = true)
     }
   }
 }
@@ -743,9 +769,9 @@ fun VideoFileSizeScreen() {
     }
 
     OmniCard {
-      OmniCopyRow("Estimated Size (Decimal)", "${"%.2f".format(mb)} MB (${"%.3f".format(mb / 1000.0)} GB)")
+      OmniCopyRow("Estimated Size (Decimal)", "${"%.2f".format(mb)} MB (${"%.3f".format(mb / 1000.0)} GB)", isMonospace = true)
       Spacer(Modifier.height(6.dp))
-      OmniCopyRow("Estimated Size (Binary)", "${"%.2f".format(mib)} MiB (${"%.3f".format(mib / 1024.0)} GiB)")
+      OmniCopyRow("Estimated Size (Binary)", "${"%.2f".format(mib)} MiB (${"%.3f".format(mib / 1024.0)} GiB)", isMonospace = true)
     }
   }
 }
@@ -785,9 +811,9 @@ fun AudioFileSizeScreen() {
       }
     }
     OmniCard {
-      OmniCopyRow("Effective Bitrate", "${"%.1f".format(effKbps)} kbps")
+      OmniCopyRow("Effective Bitrate", "${"%.1f".format(effKbps)} kbps", isMonospace = true)
       Spacer(Modifier.height(6.dp))
-      OmniCopyRow("Estimated File Size", "${"%.2f".format(mb)} MB")
+      OmniCopyRow("Estimated File Size", "${"%.2f".format(mb)} MB", isMonospace = true)
     }
   }
 }
@@ -819,9 +845,9 @@ fun AspectRatioScreen() {
       OutlinedTextField(value = newWidthStr, onValueChange = { newWidthStr = it }, label = { Text("Scale to New Width (px)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.fillMaxWidth())
     }
     OmniCard {
-      OmniCopyRow("Simplified Aspect Ratio", "$rw:$rh (${"%.4f".format(w.toDouble() / h)}:1)")
+      OmniCopyRow("Simplified Aspect Ratio", "$rw:$rh (${"%.4f".format(w.toDouble() / h)}:1)", isMonospace = true)
       Spacer(Modifier.height(6.dp))
-      OmniCopyRow("Proportional Target Size", "${nw.toInt()} × ${nh.toInt()} px")
+      OmniCopyRow("Proportional Target Size", "${nw.toInt()} × ${nh.toInt()} px", isMonospace = true)
     }
   }
 }
@@ -851,11 +877,11 @@ fun PpiDpiScreen() {
       }
     }
     OmniCard {
-      OmniCopyRow("Pixel Density (PPI)", "${"%.2f".format(ppi)} PPI")
+      OmniCopyRow("Pixel Density (PPI)", "${"%.2f".format(ppi)} PPI", isMonospace = true)
       Spacer(Modifier.height(6.dp))
-      OmniCopyRow("Total Pixels", "${"%,.0f".format(w * h)} (${"%.2f".format((w * h) / 1_000_000.0)} MP)")
+      OmniCopyRow("Total Pixels", "${"%,.0f".format(w * h)} (${"%.2f".format((w * h) / 1_000_000.0)} MP)", isMonospace = true)
       Spacer(Modifier.height(6.dp))
-      OmniCopyRow("Dot Pitch", "${"%.4f".format(dotPitchMm)} mm")
+      OmniCopyRow("Dot Pitch", "${"%.4f".format(dotPitchMm)} mm", isMonospace = true)
     }
   }
 }
@@ -890,9 +916,9 @@ fun PrintSizeScreen() {
       }
     }
     OmniCard {
-      OmniCopyRow("Print Size (Inches)", "${"%.2f".format(wIn)} × ${"%.2f".format(hIn)} in")
+      OmniCopyRow("Print Size (Inches)", "${"%.2f".format(wIn)} × ${"%.2f".format(hIn)} in", isMonospace = true)
       Spacer(Modifier.height(6.dp))
-      OmniCopyRow("Print Size (cm)", "${"%.2f".format(wIn * 2.54)} × ${"%.2f".format(hIn * 2.54)} cm")
+      OmniCopyRow("Print Size (cm)", "${"%.2f".format(wIn * 2.54)} × ${"%.2f".format(hIn * 2.54)} cm", isMonospace = true)
     }
   }
 }

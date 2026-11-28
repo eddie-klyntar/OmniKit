@@ -10,6 +10,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -22,10 +23,17 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AspectRatio
+import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.Compress
+import androidx.compose.material.icons.filled.Crop
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.PrivacyTip
+import androidx.compose.material.icons.filled.Transform
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -42,11 +50,14 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -54,11 +65,17 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.example.core.design.LocalSemanticColors
+import com.example.core.design.OmniBannerCard
+import com.example.core.design.OmniBannerKind
 import com.example.core.design.OmniButton
 import com.example.core.design.OmniCard
 import com.example.core.design.OmniCopyRow
+import com.example.core.design.OmniEmptyState
+import com.example.core.design.OmniLoadingCard
 import com.example.core.design.OmniOutlinedButton
 import com.example.core.design.OmniSectionHeader
+import com.example.core.design.OmniSegmentedControl
+import com.example.core.design.OmniTextStyles
 import com.example.core.design.copyToClipboard
 import com.example.domain.ImageOutputFormat
 import com.example.domain.ImageProcessingEngine
@@ -68,11 +85,15 @@ import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
 
 @Composable
-private fun PickPhotoButton(label: String = "Choose Photo (Photo Picker)", onPicked: (Uri, Bitmap, Long) -> Unit) {
+private fun rememberPhotoPicker(
+  onStartLoading: () -> Unit = {},
+  onPicked: (Uri, Bitmap, Long) -> Unit,
+): () -> Unit {
   val context = LocalContext.current
   val scope = rememberCoroutineScope()
   val launcher = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
     if (uri != null) {
+      onStartLoading()
       scope.launch(Dispatchers.IO) {
         var size = 0L
         context.contentResolver.query(uri, arrayOf(OpenableColumns.SIZE), null, null, null)?.use { c ->
@@ -85,8 +106,18 @@ private fun PickPhotoButton(label: String = "Choose Photo (Photo Picker)", onPic
       }
     }
   }
+  return { launcher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
+}
+
+@Composable
+private fun PickPhotoButton(
+  label: String = "Choose Photo (Photo Picker)",
+  onStartLoading: () -> Unit = {},
+  onPicked: (Uri, Bitmap, Long) -> Unit,
+) {
+  val launch = rememberPhotoPicker(onStartLoading, onPicked)
   OmniButton(
-    onClick = { launcher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+    onClick = launch,
     modifier = Modifier.fillMaxWidth(),
   ) { Text(label) }
 }
@@ -95,6 +126,7 @@ private fun PickPhotoButton(label: String = "Choose Photo (Photo Picker)", onPic
 fun ImageCompressorScreen() {
   val context = LocalContext.current
   val scope = rememberCoroutineScope()
+  val sem = LocalSemanticColors.current
   var sourceBmp by remember { mutableStateOf<Bitmap?>(null) }
   var origSize by remember { mutableStateOf(0L) }
   var quality by remember { mutableFloatStateOf(75f) }
@@ -104,9 +136,13 @@ fun ImageCompressorScreen() {
   var compressedBytes by remember { mutableStateOf<ByteArray?>(null) }
   var previewAfter by remember { mutableStateOf<Bitmap?>(null) }
   var showBefore by remember { mutableStateOf(false) }
-  var status by remember { mutableStateOf<String?>(null) }
+  var isProcessing by remember { mutableStateOf(false) }
+  var status by remember { mutableStateOf<Pair<String, Boolean>?>(null) }
+  var zoom by remember { mutableFloatStateOf(1f) }
+  var pan by remember { mutableStateOf(Offset.Zero) }
 
   fun recompute(bmp: Bitmap) {
+    isProcessing = true
     scope.launch(Dispatchers.Default) {
       val (bytes, usedQ) = if (useTargetKb) {
         ImageProcessingEngine.compressToTargetBytes(bmp, format, targetKbStr.toIntOrNull() ?: 150)
@@ -118,64 +154,154 @@ fun ImageCompressorScreen() {
         compressedBytes = bytes
         previewAfter = after
         if (useTargetKb) quality = usedQ.toFloat()
+        isProcessing = false
       }
     }
   }
 
+  val pickPhoto = rememberPhotoPicker(
+    onStartLoading = { isProcessing = true },
+    onPicked = { _, bmp, size ->
+      sourceBmp = bmp
+      origSize = size
+      status = null
+      zoom = 1f
+      pan = Offset.Zero
+      recompute(bmp)
+    },
+  )
+
   Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-    OmniCard {
-      PickPhotoButton { _, bmp, size ->
-        sourceBmp = bmp
-        origSize = size
-        status = null
-        recompute(bmp)
-      }
-      sourceBmp?.let { bmp ->
-        Spacer(Modifier.height(10.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-          listOf(ImageOutputFormat.JPEG, ImageOutputFormat.PNG, ImageOutputFormat.WEBP).forEach { f ->
-            FilterChip(selected = format == f, onClick = { format = f; recompute(bmp) }, label = { Text(f.label) })
+    if (sourceBmp == null && !isProcessing) {
+      OmniEmptyState(
+        icon = Icons.Default.Compress,
+        title = "Compress Images Locally",
+        subtitle = "Pick a photo to reduce file size by quality or exact target KB, with pinch-to-zoom Before/After inspection.",
+        actionLabel = "Choose Photo",
+        onAction = pickPhoto,
+      )
+    } else {
+      OmniCard {
+        OmniOutlinedButton(onClick = pickPhoto, modifier = Modifier.fillMaxWidth()) {
+          Text("Choose Another Photo")
+        }
+        sourceBmp?.let { bmp ->
+          Spacer(Modifier.height(10.dp))
+          OmniSegmentedControl(
+            options = listOf(ImageOutputFormat.JPEG, ImageOutputFormat.PNG, ImageOutputFormat.WEBP),
+            selected = format,
+            onSelect = { format = it; recompute(bmp) },
+            labelFor = { it.label },
+          )
+          Spacer(Modifier.height(8.dp))
+          Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            Text("Target File Size (KB)")
+            Switch(checked = useTargetKb, onCheckedChange = { useTargetKb = it; recompute(bmp) })
           }
-        }
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-          Text("Target File Size (KB)")
-          Switch(checked = useTargetKb, onCheckedChange = { useTargetKb = it; recompute(bmp) })
-        }
-        if (useTargetKb) {
-          OutlinedTextField(value = targetKbStr, onValueChange = { targetKbStr = it }, label = { Text("Target KB") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth())
-          Spacer(Modifier.height(6.dp))
-          OmniOutlinedButton(onClick = { recompute(bmp) }) { Text("Apply Target Size") }
-        } else {
-          Text("Quality: ${quality.roundToInt()}%")
-          Slider(value = quality, onValueChange = { quality = it }, onValueChangeFinished = { recompute(bmp) }, valueRange = 5f..100f)
+          if (useTargetKb) {
+            OutlinedTextField(
+              value = targetKbStr,
+              onValueChange = { targetKbStr = it },
+              label = { Text("Target KB") },
+              keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+              modifier = Modifier.fillMaxWidth(),
+            )
+            Spacer(Modifier.height(6.dp))
+            OmniOutlinedButton(onClick = { recompute(bmp) }) { Text("Apply Target Size") }
+          } else {
+            Text("Quality: ${quality.roundToInt()}%", style = OmniTextStyles.tabularBody(MaterialTheme.typography.bodyMedium))
+            Slider(value = quality, onValueChange = { quality = it }, onValueChangeFinished = { recompute(bmp) }, valueRange = 5f..100f)
+          }
         }
       }
     }
 
+    if (isProcessing) {
+      OmniLoadingCard("Compressing image & generating preview…")
+    }
+
     val shownBmp = if (showBefore) sourceBmp else (previewAfter ?: sourceBmp)
     if (shownBmp != null && sourceBmp != null) {
+      val origKb = (origSize / 1024.0).coerceAtLeast(0.0)
+      val outKb = (compressedBytes?.size ?: 0) / 1024.0
+      val savedPct = if (origKb > 0.0) ((origKb - outKb) / origKb) * 100.0 else 0.0
+
       OmniCard {
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-          Text("Original: ${origSize / 1024} KB")
-          Text("Output: ${(compressedBytes?.size ?: 0) / 1024} KB", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-          FilterChip(selected = !showBefore, onClick = { showBefore = false }, label = { Text("After") })
-          FilterChip(selected = showBefore, onClick = { showBefore = true }, label = { Text("Before") })
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+          Column {
+            Text("Original: ${origSize / 1024} KB", style = OmniTextStyles.tabularBody(MaterialTheme.typography.bodyMedium))
+            Text("Output: ${(compressedBytes?.size ?: 0) / 1024} KB", style = OmniTextStyles.tabularTitle(MaterialTheme.typography.titleMedium), color = MaterialTheme.colorScheme.primary)
+          }
+          if (origSize > 0L) {
+            Text(
+              text = if (savedPct >= 0) "-${"%.1f".format(savedPct)}%" else "+${"%.1f".format(-savedPct)}%",
+              style = OmniTextStyles.tabularTitle(MaterialTheme.typography.titleMedium),
+              color = if (savedPct >= 0) sem.success else sem.warning,
+            )
+          }
         }
         Spacer(Modifier.height(8.dp))
-        Image(bitmap = shownBmp.asImageBitmap(), contentDescription = "Preview", modifier = Modifier.fillMaxWidth().height(240.dp), contentScale = ContentScale.Fit)
+        OmniSegmentedControl(
+          options = listOf(false, true),
+          selected = showBefore,
+          onSelect = { showBefore = it },
+          labelFor = { if (it) "Before (Original)" else "After (Compressed)" },
+        )
         Spacer(Modifier.height(8.dp))
+        Box(
+          modifier = Modifier
+            .fillMaxWidth()
+            .height(260.dp)
+            .clip(MaterialTheme.shapes.medium)
+            .clipToBounds()
+            .pointerInput(Unit) {
+              detectTransformGestures { _, panChange, zoomChange, _ ->
+                val newZoom = (zoom * zoomChange).coerceIn(1f, 4f)
+                zoom = newZoom
+                pan = if (newZoom <= 1.01f) Offset.Zero else pan + panChange
+              }
+            },
+          contentAlignment = Alignment.Center,
+        ) {
+          Image(
+            bitmap = shownBmp.asImageBitmap(),
+            contentDescription = if (showBefore) "Original image preview" else "Compressed image preview",
+            modifier = Modifier
+              .fillMaxSize()
+              .graphicsLayer {
+                scaleX = zoom
+                scaleY = zoom
+                translationX = pan.x
+                translationY = pan.y
+              },
+            contentScale = ContentScale.Fit,
+          )
+        }
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+          Text("Pinch to zoom (${"%.1f".format(zoom)}x)", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+          if (zoom > 1.05f) {
+            TextButton(onClick = { zoom = 1f; pan = Offset.Zero }) { Text("Reset Zoom") }
+          }
+        }
+        Spacer(Modifier.height(4.dp))
         OmniButton(onClick = {
           val bytes = compressedBytes ?: return@OmniButton
           scope.launch(Dispatchers.IO) {
             val res = ImageProcessingEngine.saveBytesToDownloadsOrPictures(context, bytes, "omnikit_comp_${System.currentTimeMillis()}.${format.ext}", format.mime, isImage = true)
             withContext(Dispatchers.Main) {
-              status = if (res.isSuccess) "Saved as a new image in Pictures/OmniKit!" else "Save failed: ${res.exceptionOrNull()?.message}"
+              status = if (res.isSuccess) ("Saved as a new image in Pictures/OmniKit." to true)
+              else ("Save failed: ${res.exceptionOrNull()?.message}" to false)
             }
           }
         }, modifier = Modifier.fillMaxWidth()) { Text("Save New Compressed Image") }
-        status?.let { Text(it, color = MaterialTheme.colorScheme.primary) }
+      }
+
+      status?.let { (msg, ok) ->
+        OmniBannerCard(
+          title = if (ok) "Image Saved" else "Save Failed",
+          message = msg,
+          kind = if (ok) OmniBannerKind.SUCCESS else OmniBannerKind.ERROR,
+        )
       }
     }
   }
@@ -191,67 +317,90 @@ fun ImageResizerScreen() {
   var heightStr by remember { mutableStateOf("") }
   var lockAspect by remember { mutableStateOf(true) }
   var scalePct by remember { mutableFloatStateOf(100f) }
-  var status by remember { mutableStateOf<String?>(null) }
+  var isProcessing by remember { mutableStateOf(false) }
+  var status by remember { mutableStateOf<Pair<String, Boolean>?>(null) }
+
+  val pickPhoto = rememberPhotoPicker(
+    onStartLoading = { isProcessing = true },
+    onPicked = { _, bmp, _ ->
+      sourceBmp = bmp
+      widthStr = bmp.width.toString()
+      heightStr = bmp.height.toString()
+      scalePct = 100f
+      status = null
+      isProcessing = false
+    },
+  )
 
   Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-    OmniCard {
-      PickPhotoButton { _, bmp, _ ->
-        sourceBmp = bmp
-        widthStr = bmp.width.toString()
-        heightStr = bmp.height.toString()
-        scalePct = 100f
-        status = null
+    if (sourceBmp == null && !isProcessing) {
+      OmniEmptyState(
+        icon = Icons.Default.AspectRatio,
+        title = "Resize Images Precisely",
+        subtitle = "Choose a photograph to scale by percentage, enter exact pixel dimensions, or apply social presets.",
+        actionLabel = "Choose Photo",
+        onAction = pickPhoto,
+      )
+    } else {
+      if (isProcessing) OmniLoadingCard("Processing image dimensions…")
+      OmniCard {
+        OmniOutlinedButton(onClick = pickPhoto, modifier = Modifier.fillMaxWidth()) { Text("Choose Another Photo") }
+        sourceBmp?.let { bmp ->
+          Spacer(Modifier.height(8.dp))
+          Text("Original: ${bmp.width} × ${bmp.height} px", style = OmniTextStyles.tabularBody(MaterialTheme.typography.bodyMedium))
+          Text("Scale: ${scalePct.roundToInt()}%", style = OmniTextStyles.tabularBody(MaterialTheme.typography.bodyMedium))
+          Slider(value = scalePct, onValueChange = {
+            scalePct = it
+            widthStr = (bmp.width * it / 100f).roundToInt().coerceAtLeast(1).toString()
+            heightStr = (bmp.height * it / 100f).roundToInt().coerceAtLeast(1).toString()
+          }, valueRange = 10f..200f)
+          Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            Text("Preserve Aspect Ratio")
+            Switch(checked = lockAspect, onCheckedChange = { lockAspect = it })
+          }
+          Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedTextField(value = widthStr, onValueChange = {
+              widthStr = it
+              val nw = it.toIntOrNull()
+              if (lockAspect && nw != null) {
+                heightStr = ImageProcessingEngine.resizeDimensions(bmp.width, bmp.height, nw, null, true).second.toString()
+              }
+            }, label = { Text("Width px") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.weight(1f))
+            OutlinedTextField(value = heightStr, onValueChange = {
+              heightStr = it
+              val nh = it.toIntOrNull()
+              if (lockAspect && nh != null) {
+                widthStr = ImageProcessingEngine.resizeDimensions(bmp.width, bmp.height, null, nh, true).first.toString()
+              }
+            }, label = { Text("Height px") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.weight(1f))
+          }
+          Spacer(Modifier.height(8.dp))
+          OmniSectionHeader("Presets")
+          FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            listOf("1080×1080 (IG)" to (1080 to 1080), "1920×1080 (HD)" to (1920 to 1080), "1280×720 (YT)" to (1280 to 720), "800×600" to (800 to 600)).forEach { (lbl, dims) ->
+              FilterChip(selected = false, onClick = { widthStr = dims.first.toString(); heightStr = dims.second.toString() }, label = { Text(lbl) })
+            }
+          }
+          Spacer(Modifier.height(8.dp))
+          val targetW = widthStr.toIntOrNull() ?: bmp.width
+          val targetH = heightStr.toIntOrNull() ?: bmp.height
+          OmniButton(onClick = {
+            isProcessing = true
+            scope.launch(Dispatchers.Default) {
+              val resized = Bitmap.createScaledBitmap(bmp, targetW.coerceIn(1, 6000), targetH.coerceIn(1, 6000), true)
+              val bytes = ImageProcessingEngine.compressBitmap(resized, ImageOutputFormat.PNG, 100)
+              val res = ImageProcessingEngine.saveBytesToDownloadsOrPictures(context, bytes, "omnikit_resized_${targetW}x${targetH}.png", "image/png", true)
+              withContext(Dispatchers.Main) {
+                isProcessing = false
+                status = if (res.isSuccess) ("Saved ${targetW}×${targetH} PNG to Pictures/OmniKit." to true)
+                else ("Failed: ${res.exceptionOrNull()?.message}" to false)
+              }
+            }
+          }, modifier = Modifier.fillMaxWidth()) { Text("Resize & Save New Image") }
+        }
       }
-      sourceBmp?.let { bmp ->
-        Spacer(Modifier.height(8.dp))
-        Text("Original: ${bmp.width} × ${bmp.height} px")
-        Text("Scale: ${scalePct.roundToInt()}%")
-        Slider(value = scalePct, onValueChange = {
-          scalePct = it
-          widthStr = (bmp.width * it / 100f).roundToInt().coerceAtLeast(1).toString()
-          heightStr = (bmp.height * it / 100f).roundToInt().coerceAtLeast(1).toString()
-        }, valueRange = 10f..200f)
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-          Text("Preserve Aspect Ratio")
-          Switch(checked = lockAspect, onCheckedChange = { lockAspect = it })
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-          OutlinedTextField(value = widthStr, onValueChange = {
-            widthStr = it
-            val nw = it.toIntOrNull()
-            if (lockAspect && nw != null) {
-              heightStr = ImageProcessingEngine.resizeDimensions(bmp.width, bmp.height, nw, null, true).second.toString()
-            }
-          }, label = { Text("Width px") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.weight(1f))
-          OutlinedTextField(value = heightStr, onValueChange = {
-            heightStr = it
-            val nh = it.toIntOrNull()
-            if (lockAspect && nh != null) {
-              widthStr = ImageProcessingEngine.resizeDimensions(bmp.width, bmp.height, null, nh, true).first.toString()
-            }
-          }, label = { Text("Height px") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.weight(1f))
-        }
-        Spacer(Modifier.height(8.dp))
-        OmniSectionHeader("Presets")
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-          listOf("1080×1080 (IG)" to (1080 to 1080), "1920×1080 (HD)" to (1920 to 1080), "1280×720 (YT)" to (1280 to 720), "800×600" to (800 to 600)).forEach { (lbl, dims) ->
-            FilterChip(selected = false, onClick = { widthStr = dims.first.toString(); heightStr = dims.second.toString() }, label = { Text(lbl) })
-          }
-        }
-        Spacer(Modifier.height(8.dp))
-        val targetW = widthStr.toIntOrNull() ?: bmp.width
-        val targetH = heightStr.toIntOrNull() ?: bmp.height
-        OmniButton(onClick = {
-          scope.launch(Dispatchers.Default) {
-            val resized = Bitmap.createScaledBitmap(bmp, targetW.coerceIn(1, 6000), targetH.coerceIn(1, 6000), true)
-            val bytes = ImageProcessingEngine.compressBitmap(resized, ImageOutputFormat.PNG, 100)
-            val res = ImageProcessingEngine.saveBytesToDownloadsOrPictures(context, bytes, "omnikit_resized_${targetW}x${targetH}.png", "image/png", true)
-            withContext(Dispatchers.Main) {
-              status = if (res.isSuccess) "Saved ${targetW}×${targetH} PNG to Pictures/OmniKit." else "Failed: ${res.exceptionOrNull()?.message}"
-            }
-          }
-        }, modifier = Modifier.fillMaxWidth()) { Text("Resize & Save New Image") }
-        status?.let { Text(it, color = MaterialTheme.colorScheme.primary) }
+      status?.let { (msg, ok) ->
+        OmniBannerCard(title = if (ok) "Resize Complete" else "Resize Failed", message = msg, kind = if (ok) OmniBannerKind.SUCCESS else OmniBannerKind.ERROR)
       }
     }
   }
@@ -264,40 +413,73 @@ fun ImageFormatConverterScreen() {
   var sourceBmp by remember { mutableStateOf<Bitmap?>(null) }
   var targetFormat by remember { mutableStateOf(ImageOutputFormat.WEBP) }
   var quality by remember { mutableFloatStateOf(90f) }
-  var status by remember { mutableStateOf<String?>(null) }
+  var isProcessing by remember { mutableStateOf(false) }
+  var status by remember { mutableStateOf<Pair<String, Boolean>?>(null) }
+
+  val pickPhoto = rememberPhotoPicker(
+    onStartLoading = { isProcessing = true },
+    onPicked = { _, bmp, _ -> sourceBmp = bmp; status = null; isProcessing = false },
+  )
 
   Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-    OmniCard {
-      PickPhotoButton { _, bmp, _ -> sourceBmp = bmp; status = null }
-      Spacer(Modifier.height(10.dp))
-      Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        ImageOutputFormat.entries.forEach { f ->
-          FilterChip(selected = targetFormat == f, onClick = { targetFormat = f }, label = { Text(f.label) })
+    if (sourceBmp == null && !isProcessing) {
+      OmniEmptyState(
+        icon = Icons.Default.Transform,
+        title = "Convert Image Formats",
+        subtitle = "Convert photos locally between JPEG, PNG, and WebP with transparency awareness and quality control.",
+        actionLabel = "Choose Photo",
+        onAction = pickPhoto,
+      )
+    } else {
+      if (isProcessing) OmniLoadingCard("Converting image format…")
+      OmniCard {
+        OmniOutlinedButton(onClick = pickPhoto, modifier = Modifier.fillMaxWidth()) { Text("Choose Another Photo") }
+        Spacer(Modifier.height(10.dp))
+        OmniSegmentedControl(
+          options = ImageOutputFormat.entries.toList(),
+          selected = targetFormat,
+          onSelect = { targetFormat = it },
+          labelFor = { it.label },
+        )
+        sourceBmp?.let { bmp ->
+          Spacer(Modifier.height(10.dp))
+          Image(bitmap = bmp.asImageBitmap(), contentDescription = "Source image", modifier = Modifier.fillMaxWidth().height(200.dp), contentScale = ContentScale.Fit)
+          if (targetFormat != ImageOutputFormat.PNG && targetFormat != ImageOutputFormat.AVIF) {
+            Spacer(Modifier.height(6.dp))
+            Text("Quality: ${quality.roundToInt()}%", style = OmniTextStyles.tabularBody(MaterialTheme.typography.bodyMedium))
+            Slider(value = quality, onValueChange = { quality = it }, valueRange = 10f..100f)
+          }
+          Spacer(Modifier.height(6.dp))
+          OmniButton(enabled = targetFormat != ImageOutputFormat.AVIF, onClick = {
+            isProcessing = true
+            scope.launch(Dispatchers.Default) {
+              val bytes = ImageProcessingEngine.compressBitmap(bmp, targetFormat, quality.roundToInt())
+              val res = ImageProcessingEngine.saveBytesToDownloadsOrPictures(context, bytes, "omnikit_conv_${System.currentTimeMillis()}.${targetFormat.ext}", targetFormat.mime, true)
+              withContext(Dispatchers.Main) {
+                isProcessing = false
+                status = if (res.isSuccess) ("Converted & saved ${targetFormat.label} (${bytes.size / 1024} KB)" to true)
+                else ("Failed: ${res.exceptionOrNull()?.message}" to false)
+              }
+            }
+          }, modifier = Modifier.fillMaxWidth()) { Text("Convert & Save") }
         }
       }
-      if (!targetFormat.supportsAlpha) {
-        Text("Note: JPEG does not support transparency; transparent areas become opaque.", style = MaterialTheme.typography.bodySmall, color = LocalSemanticColors.current.warning)
+      if (!targetFormat.supportsAlpha && targetFormat != ImageOutputFormat.AVIF) {
+        OmniBannerCard(
+          title = "Transparency Notice",
+          message = "JPEG does not support alpha transparency; transparent areas become opaque.",
+          kind = OmniBannerKind.WARNING,
+        )
       }
       if (targetFormat == ImageOutputFormat.AVIF) {
-        Text("Android's built-in Bitmap compressor supports JPEG, PNG, and WebP encoding locally. AVIF encoding is not exposed natively on standard Android Bitmap APIs.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+        OmniBannerCard(
+          title = "AVIF Encoding Unavailable",
+          message = "Android's built-in Bitmap compressor supports JPEG, PNG, and WebP locally. AVIF encoding is not exposed natively on standard Android Bitmap APIs.",
+          kind = OmniBannerKind.ERROR,
+        )
       }
-      sourceBmp?.let { bmp ->
-        Spacer(Modifier.height(8.dp))
-        Image(bitmap = bmp.asImageBitmap(), contentDescription = "Source image", modifier = Modifier.fillMaxWidth().height(200.dp), contentScale = ContentScale.Fit)
-        if (targetFormat != ImageOutputFormat.PNG && targetFormat != ImageOutputFormat.AVIF) {
-          Text("Quality: ${quality.roundToInt()}%")
-          Slider(value = quality, onValueChange = { quality = it }, valueRange = 10f..100f)
-        }
-        OmniButton(enabled = targetFormat != ImageOutputFormat.AVIF, onClick = {
-          scope.launch(Dispatchers.Default) {
-            val bytes = ImageProcessingEngine.compressBitmap(bmp, targetFormat, quality.roundToInt())
-            val res = ImageProcessingEngine.saveBytesToDownloadsOrPictures(context, bytes, "omnikit_conv_${System.currentTimeMillis()}.${targetFormat.ext}", targetFormat.mime, true)
-            withContext(Dispatchers.Main) {
-              status = if (res.isSuccess) "Converted & saved ${targetFormat.label} (${bytes.size / 1024} KB)" else "Failed: ${res.exceptionOrNull()?.message}"
-            }
-          }
-        }, modifier = Modifier.fillMaxWidth()) { Text("Convert & Save") }
-        status?.let { Text(it, color = MaterialTheme.colorScheme.primary) }
+      status?.let { (msg, ok) ->
+        OmniBannerCard(title = if (ok) "Saved" else "Error", message = msg, kind = if (ok) OmniBannerKind.SUCCESS else OmniBannerKind.ERROR)
       }
     }
   }
@@ -317,7 +499,8 @@ fun ImageCropperScreen() {
   var rotation by remember { mutableFloatStateOf(0f) }
   var flipH by remember { mutableStateOf(false) }
   var flipV by remember { mutableStateOf(false) }
-  var status by remember { mutableStateOf<String?>(null) }
+  var isProcessing by remember { mutableStateOf(false) }
+  var status by remember { mutableStateOf<Pair<String, Boolean>?>(null) }
 
   fun applyAspectPreset(label: String, ratio: Float?) {
     aspectLabel = label
@@ -333,64 +516,87 @@ fun ImageCropperScreen() {
     }
   }
 
+  val pickPhoto = rememberPhotoPicker(
+    onStartLoading = { isProcessing = true },
+    onPicked = { _, bmp, _ -> sourceBmp = bmp; status = null; isProcessing = false },
+  )
+
   Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-    OmniCard {
-      PickPhotoButton { _, bmp, _ -> sourceBmp = bmp; status = null }
-      sourceBmp?.let { bmp ->
-        Spacer(Modifier.height(10.dp))
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-          listOf("Free" to null, "1:1" to 1f, "4:3" to 4f / 3f, "3:2" to 1.5f, "16:9" to 16f / 9f, "9:16" to 9f / 16f).forEach { (lbl, r) ->
-            FilterChip(selected = aspectLabel == lbl, onClick = { applyAspectPreset(lbl, r) }, label = { Text(lbl) })
-          }
-        }
-        Spacer(Modifier.height(8.dp))
-        Box(
-          modifier = Modifier
-            .fillMaxWidth()
-            .aspectRatio(bmp.width.toFloat() / bmp.height.toFloat())
-            .pointerInput(Unit) {
-              detectDragGestures { change, dragAmount ->
-                change.consume()
-                leftFrac = (leftFrac + dragAmount.x / size.width).coerceIn(0f, 1f - widthFrac)
-                topFrac = (topFrac + dragAmount.y / size.height).coerceIn(0f, 1f - heightFrac)
-              }
-            },
-        ) {
-          Image(bitmap = bmp.asImageBitmap(), contentDescription = "Crop source", modifier = Modifier.fillMaxSize(), contentScale = ContentScale.FillBounds)
-          Canvas(modifier = Modifier.fillMaxSize()) {
-            val l = leftFrac * size.width
-            val t = topFrac * size.height
-            val w = widthFrac * size.width
-            val h = heightFrac * size.height
-            drawRect(Color.Black.copy(alpha = 0.45f), size = Size(size.width, t))
-            drawRect(Color.Black.copy(alpha = 0.45f), topLeft = Offset(0f, t + h), size = Size(size.width, size.height - t - h))
-            drawRect(Color.White, topLeft = Offset(l, t), size = Size(w, h), style = Stroke(3.dp.toPx()))
-          }
-        }
-        Spacer(Modifier.height(8.dp))
-        Text("Crop Width: ${(widthFrac * 100).roundToInt()}% • Height: ${(heightFrac * 100).roundToInt()}%")
-        Slider(value = widthFrac, onValueChange = { widthFrac = it.coerceAtMost(1f - leftFrac) }, valueRange = 0.1f..1f)
-        Slider(value = heightFrac, onValueChange = { heightFrac = it.coerceAtMost(1f - topFrac) }, valueRange = 0.1f..1f)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-          OmniOutlinedButton(onClick = { rotation = (rotation + 90f) % 360f }) { Text("Rotate 90°") }
-          OmniOutlinedButton(onClick = { flipH = !flipH }) { Text("Flip H") }
-          OmniOutlinedButton(onClick = { flipV = !flipV }) { Text("Flip V") }
-          TextButton(onClick = {
-            leftFrac = 0.1f; topFrac = 0.1f; widthFrac = 0.8f; heightFrac = 0.8f; rotation = 0f; flipH = false; flipV = false
-          }) { Text("Reset") }
-        }
-        Spacer(Modifier.height(8.dp))
-        OmniButton(onClick = {
-          scope.launch(Dispatchers.Default) {
-            val cropped = ImageProcessingEngine.cropAndTransform(bmp, leftFrac, topFrac, widthFrac, heightFrac, rotation, flipH, flipV)
-            val bytes = ImageProcessingEngine.compressBitmap(cropped, ImageOutputFormat.PNG, 100)
-            val res = ImageProcessingEngine.saveBytesToDownloadsOrPictures(context, bytes, "omnikit_crop_${System.currentTimeMillis()}.png", "image/png", true)
-            withContext(Dispatchers.Main) {
-              status = if (res.isSuccess) "Saved cropped image (${cropped.width}×${cropped.height})!" else "Failed"
+    if (sourceBmp == null && !isProcessing) {
+      OmniEmptyState(
+        icon = Icons.Default.Crop,
+        title = "Crop, Rotate & Flip",
+        subtitle = "Select an image to drag the crop region, choose aspect presets, rotate 90°, or mirror horizontally/vertically.",
+        actionLabel = "Choose Photo",
+        onAction = pickPhoto,
+      )
+    } else {
+      if (isProcessing) OmniLoadingCard("Exporting cropped image…")
+      OmniCard {
+        OmniOutlinedButton(onClick = pickPhoto, modifier = Modifier.fillMaxWidth()) { Text("Choose Another Photo") }
+        sourceBmp?.let { bmp ->
+          Spacer(Modifier.height(10.dp))
+          FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            listOf("Free" to null, "1:1" to 1f, "4:3" to 4f / 3f, "3:2" to 1.5f, "16:9" to 16f / 9f, "9:16" to 9f / 16f).forEach { (lbl, r) ->
+              FilterChip(selected = aspectLabel == lbl, onClick = { applyAspectPreset(lbl, r) }, label = { Text(lbl) })
             }
           }
-        }, modifier = Modifier.fillMaxWidth()) { Text("Save Cropped Image") }
-        status?.let { Text(it, color = MaterialTheme.colorScheme.primary) }
+          Spacer(Modifier.height(8.dp))
+          Box(
+            modifier = Modifier
+              .fillMaxWidth()
+              .aspectRatio(bmp.width.toFloat() / bmp.height.toFloat())
+              .pointerInput(Unit) {
+                detectDragGestures { change, dragAmount ->
+                  change.consume()
+                  leftFrac = (leftFrac + dragAmount.x / size.width).coerceIn(0f, 1f - widthFrac)
+                  topFrac = (topFrac + dragAmount.y / size.height).coerceIn(0f, 1f - heightFrac)
+                }
+              },
+          ) {
+            Image(bitmap = bmp.asImageBitmap(), contentDescription = "Crop source", modifier = Modifier.fillMaxSize(), contentScale = ContentScale.FillBounds)
+            Canvas(modifier = Modifier.fillMaxSize()) {
+              val l = leftFrac * size.width
+              val t = topFrac * size.height
+              val w = widthFrac * size.width
+              val h = heightFrac * size.height
+              drawRect(Color.Black.copy(alpha = 0.45f), size = Size(size.width, t))
+              drawRect(Color.Black.copy(alpha = 0.45f), topLeft = Offset(0f, t + h), size = Size(size.width, size.height - t - h))
+              drawRect(Color.White, topLeft = Offset(l, t), size = Size(w, h), style = Stroke(3.dp.toPx()))
+            }
+          }
+          Spacer(Modifier.height(8.dp))
+          Text(
+            "Crop Width: ${(widthFrac * 100).roundToInt()}% • Height: ${(heightFrac * 100).roundToInt()}%",
+            style = OmniTextStyles.tabularBody(MaterialTheme.typography.bodyMedium),
+          )
+          Slider(value = widthFrac, onValueChange = { widthFrac = it.coerceAtMost(1f - leftFrac) }, valueRange = 0.1f..1f)
+          Slider(value = heightFrac, onValueChange = { heightFrac = it.coerceAtMost(1f - topFrac) }, valueRange = 0.1f..1f)
+          FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            OmniOutlinedButton(onClick = { rotation = (rotation + 90f) % 360f }) { Text("Rotate 90°") }
+            OmniOutlinedButton(onClick = { flipH = !flipH }) { Text("Flip H") }
+            OmniOutlinedButton(onClick = { flipV = !flipV }) { Text("Flip V") }
+            TextButton(onClick = {
+              leftFrac = 0.1f; topFrac = 0.1f; widthFrac = 0.8f; heightFrac = 0.8f; rotation = 0f; flipH = false; flipV = false
+            }) { Text("Reset") }
+          }
+          Spacer(Modifier.height(8.dp))
+          OmniButton(onClick = {
+            isProcessing = true
+            scope.launch(Dispatchers.Default) {
+              val cropped = ImageProcessingEngine.cropAndTransform(bmp, leftFrac, topFrac, widthFrac, heightFrac, rotation, flipH, flipV)
+              val bytes = ImageProcessingEngine.compressBitmap(cropped, ImageOutputFormat.PNG, 100)
+              val res = ImageProcessingEngine.saveBytesToDownloadsOrPictures(context, bytes, "omnikit_crop_${System.currentTimeMillis()}.png", "image/png", true)
+              withContext(Dispatchers.Main) {
+                isProcessing = false
+                status = if (res.isSuccess) ("Saved cropped image (${cropped.width}×${cropped.height})!" to true) else ("Failed to save cropped image." to false)
+              }
+            }
+          }, modifier = Modifier.fillMaxWidth()) { Text("Save Cropped Image") }
+        }
+      }
+      status?.let { (msg, ok) ->
+        OmniBannerCard(title = if (ok) "Saved" else "Failed", message = msg, kind = if (ok) OmniBannerKind.SUCCESS else OmniBannerKind.ERROR)
       }
     }
   }
@@ -403,28 +609,43 @@ fun ImageBase64Screen() {
   var isEncode by remember { mutableStateOf(true) }
   var base64Text by remember { mutableStateOf("") }
   var decodedBmp by remember { mutableStateOf<Bitmap?>(null) }
+  var isProcessing by remember { mutableStateOf(false) }
   var error by remember { mutableStateOf<String?>(null) }
 
   Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-      FilterChip(selected = isEncode, onClick = { isEncode = true }, label = { Text("Image → Base64") })
-      FilterChip(selected = !isEncode, onClick = { isEncode = false }, label = { Text("Base64 → Image") })
-    }
+    OmniSegmentedControl(
+      options = listOf(true, false),
+      selected = isEncode,
+      onSelect = { isEncode = it },
+      labelFor = { if (it) "Image → Base64" else "Base64 → Image" },
+    )
+    if (isProcessing) OmniLoadingCard("Encoding image to Base64…")
     if (isEncode) {
       OmniCard {
-        PickPhotoButton { _, bmp, _ ->
-          scope.launch(Dispatchers.Default) {
-            val bytes = ImageProcessingEngine.compressBitmap(bmp, ImageOutputFormat.PNG, 100)
-            val b64 = ImageProcessingEngine.bitmapToBase64(bytes)
-            withContext(Dispatchers.Main) { base64Text = b64 }
-          }
-        }
+        PickPhotoButton(
+          onStartLoading = { isProcessing = true },
+          onPicked = { _, bmp, _ ->
+            scope.launch(Dispatchers.Default) {
+              val bytes = ImageProcessingEngine.compressBitmap(bmp, ImageOutputFormat.PNG, 100)
+              val b64 = ImageProcessingEngine.bitmapToBase64(bytes)
+              withContext(Dispatchers.Main) { base64Text = b64; isProcessing = false }
+            }
+          },
+        )
         if (base64Text.isNotEmpty()) {
-          Spacer(Modifier.height(8.dp))
+          Spacer(Modifier.height(10.dp))
           if (base64Text.length > 100_000) {
-            Text("Large output (${base64Text.length / 1024} KB). Clipboard size limits may apply on some devices.", color = LocalSemanticColors.current.warning, style = MaterialTheme.typography.bodySmall)
+            OmniBannerCard(
+              title = "Large Output (${base64Text.length / 1024} KB)",
+              message = "Clipboard size limits may apply on some devices for very large Data URIs.",
+              kind = OmniBannerKind.WARNING,
+            )
+            Spacer(Modifier.height(8.dp))
           }
-          Text(base64Text.take(400) + if (base64Text.length > 400) "…" else "", style = MaterialTheme.typography.bodySmall)
+          Text(
+            base64Text.take(400) + if (base64Text.length > 400) "…" else "",
+            style = OmniTextStyles.monoCode(MaterialTheme.typography.bodySmall),
+          )
           Spacer(Modifier.height(8.dp))
           Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OmniButton(onClick = { copyToClipboard(context, "Image Base64", base64Text) }) { Text("Copy Base64") }
@@ -441,10 +662,14 @@ fun ImageBase64Screen() {
             .onSuccess { decodedBmp = it; error = null }
             .onFailure { error = it.message }
         }) { Text("Decode Image") }
-        error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+        error?.let {
+          Spacer(Modifier.height(8.dp))
+          OmniBannerCard(title = "Decode Failed", message = it, kind = OmniBannerKind.ERROR)
+        }
         decodedBmp?.let { bmp ->
           Spacer(Modifier.height(8.dp))
           Image(bitmap = bmp.asImageBitmap(), contentDescription = "Decoded", modifier = Modifier.fillMaxWidth().height(220.dp), contentScale = ContentScale.Fit)
+          Spacer(Modifier.height(8.dp))
           OmniOutlinedButton(onClick = {
             scope.launch(Dispatchers.IO) {
               val bytes = ImageProcessingEngine.compressBitmap(bmp, ImageOutputFormat.PNG, 100)
@@ -463,22 +688,48 @@ fun ExifViewerScreen() {
   val scope = rememberCoroutineScope()
   var tags by remember { mutableStateOf<List<Pair<String, String>>>(emptyList()) }
   var loaded by remember { mutableStateOf(false) }
+  var isLoading by remember { mutableStateOf(false) }
+
+  val pickPhoto = rememberPhotoPicker(
+    onStartLoading = { isLoading = true },
+    onPicked = { uri, _, _ ->
+      scope.launch(Dispatchers.IO) {
+        val found = ImageProcessingEngine.readExifTags(context.contentResolver, uri)
+        withContext(Dispatchers.Main) { tags = found; loaded = true; isLoading = false }
+      }
+    },
+  )
 
   Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-    OmniCard {
-      PickPhotoButton("Select Photo to Inspect EXIF") { uri, _, _ ->
-        scope.launch(Dispatchers.IO) {
-          val found = ImageProcessingEngine.readExifTags(context.contentResolver, uri)
-          withContext(Dispatchers.Main) { tags = found; loaded = true }
-        }
-      }
-    }
-    if (loaded) {
+    if (!loaded && !isLoading) {
+      OmniEmptyState(
+        icon = Icons.Default.Info,
+        title = "Inspect EXIF Metadata",
+        subtitle = "Select a photo to inspect camera model, exposure, ISO, aperture, timestamp, and GPS metadata offline.",
+        actionLabel = "Select Photo to Inspect EXIF",
+        onAction = pickPhoto,
+      )
+    } else {
       OmniCard {
-        if (tags.isEmpty()) Text("No readable EXIF metadata tags found in this image.")
-        else tags.forEach { (k, v) ->
-          OmniCopyRow(k, v)
-          Spacer(Modifier.height(6.dp))
+        OmniOutlinedButton(onClick = pickPhoto, modifier = Modifier.fillMaxWidth()) { Text("Inspect Another Photo") }
+      }
+      if (isLoading) OmniLoadingCard("Reading EXIF metadata headers…")
+      if (loaded) {
+        if (tags.isEmpty()) {
+          OmniBannerCard(
+            title = "No EXIF Tags Found",
+            message = "This image contains no readable EXIF metadata headers.",
+            kind = OmniBannerKind.INFO,
+          )
+        } else {
+          OmniCard {
+            OmniSectionHeader("${tags.size} Metadata Tags Found")
+            Spacer(Modifier.height(8.dp))
+            tags.forEach { (k, v) ->
+              OmniCopyRow(k, v, isMonospace = true)
+              Spacer(Modifier.height(6.dp))
+            }
+          }
         }
       }
     }
@@ -491,33 +742,60 @@ fun ExifRemoverScreen() {
   val scope = rememberCoroutineScope()
   var sourceBmp by remember { mutableStateOf<Bitmap?>(null) }
   var tagsCount by remember { mutableStateOf(0) }
-  var status by remember { mutableStateOf<String?>(null) }
+  var isLoading by remember { mutableStateOf(false) }
+  var status by remember { mutableStateOf<Pair<String, Boolean>?>(null) }
+
+  val pickPhoto = rememberPhotoPicker(
+    onStartLoading = { isLoading = true },
+    onPicked = { uri, bmp, _ ->
+      sourceBmp = bmp
+      status = null
+      scope.launch(Dispatchers.IO) {
+        val count = ImageProcessingEngine.readExifTags(context.contentResolver, uri).size
+        withContext(Dispatchers.Main) { tagsCount = count; isLoading = false }
+      }
+    },
+  )
 
   Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-    OmniCard {
-      PickPhotoButton("Select Photo to Strip EXIF/GPS") { uri, bmp, _ ->
-        sourceBmp = bmp
-        status = null
-        scope.launch(Dispatchers.IO) {
-          val count = ImageProcessingEngine.readExifTags(context.contentResolver, uri).size
-          withContext(Dispatchers.Main) { tagsCount = count }
+    if (sourceBmp == null && !isLoading) {
+      OmniEmptyState(
+        icon = Icons.Default.PrivacyTip,
+        title = "Strip Camera & GPS Metadata",
+        subtitle = "Export a clean re-encoded JPEG copy with EXIF camera, device, and GPS location headers removed.",
+        actionLabel = "Select Photo to Strip EXIF",
+        onAction = pickPhoto,
+      )
+    } else {
+      if (isLoading) OmniLoadingCard("Scanning & re-encoding clean copy…")
+      OmniCard {
+        OmniOutlinedButton(onClick = pickPhoto, modifier = Modifier.fillMaxWidth()) { Text("Choose Another Photo") }
+        sourceBmp?.let { bmp ->
+          Spacer(Modifier.height(10.dp))
+          OmniBannerCard(
+            title = "$tagsCount Metadata Tag(s) Detected",
+            message = "Includes camera details, timestamps, and GPS tags if present in the source file.",
+            kind = if (tagsCount > 0) OmniBannerKind.WARNING else OmniBannerKind.INFO,
+          )
+          Spacer(Modifier.height(10.dp))
+          OmniButton(onClick = {
+            isLoading = true
+            scope.launch(Dispatchers.Default) {
+              val cleanBytes = ImageProcessingEngine.compressBitmap(bmp, ImageOutputFormat.JPEG, 95)
+              val res = ImageProcessingEngine.saveBytesToDownloadsOrPictures(context, cleanBytes, "omnikit_clean_${System.currentTimeMillis()}.jpg", "image/jpeg", true)
+              withContext(Dispatchers.Main) {
+                isLoading = false
+                status = if (res.isSuccess) ("Exported clean metadata-free copy to Pictures/OmniKit!" to true)
+                else ("Export failed." to false)
+              }
+            }
+          }, modifier = Modifier.fillMaxWidth()) { Text("Export Clean Copy Without Metadata") }
         }
       }
-      sourceBmp?.let { bmp ->
-        Spacer(Modifier.height(8.dp))
-        Text("Detected $tagsCount EXIF metadata tags (including camera & GPS if present).")
-        Spacer(Modifier.height(8.dp))
-        OmniButton(onClick = {
-          scope.launch(Dispatchers.Default) {
-            val cleanBytes = ImageProcessingEngine.compressBitmap(bmp, ImageOutputFormat.JPEG, 95)
-            val res = ImageProcessingEngine.saveBytesToDownloadsOrPictures(context, cleanBytes, "omnikit_clean_${System.currentTimeMillis()}.jpg", "image/jpeg", true)
-            withContext(Dispatchers.Main) {
-              status = if (res.isSuccess) "Exported clean metadata-free copy to Pictures/OmniKit!" else "Failed"
-            }
-          }
-        }, modifier = Modifier.fillMaxWidth()) { Text("Export Clean Copy Without Metadata") }
-        status?.let { Text(it, color = MaterialTheme.colorScheme.primary) }
+      status?.let { (msg, ok) ->
+        OmniBannerCard(title = if (ok) "Clean Copy Exported" else "Failed", message = msg, kind = if (ok) OmniBannerKind.SUCCESS else OmniBannerKind.ERROR)
       }
     }
   }
 }
+

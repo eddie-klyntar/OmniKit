@@ -40,11 +40,15 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import com.example.core.design.LocalSemanticColors
+import com.example.core.design.OmniBannerCard
+import com.example.core.design.OmniBannerKind
 import com.example.core.design.OmniButton
 import com.example.core.design.OmniCard
 import com.example.core.design.OmniCopyRow
 import com.example.core.design.OmniOutlinedButton
 import com.example.core.design.OmniSectionHeader
+import com.example.core.design.OmniSegmentedControl
+import com.example.core.design.OmniTextStyles
 import com.example.core.design.copyToClipboard
 import com.example.domain.EncodingEngine
 import com.example.domain.LoremIpsumDataset
@@ -76,23 +80,23 @@ fun WordCounterScreen() {
       }
     }
     OmniCard {
-      OmniCopyRow("Words", stats.words.toString())
+      OmniCopyRow("Words", stats.words.toString(), isMonospace = true)
       Spacer(Modifier.height(6.dp))
-      OmniCopyRow("Characters (with spaces)", stats.charsWithSpaces.toString())
+      OmniCopyRow("Characters (with spaces)", stats.charsWithSpaces.toString(), isMonospace = true)
       Spacer(Modifier.height(6.dp))
-      OmniCopyRow("Characters (no spaces)", stats.charsWithoutSpaces.toString())
+      OmniCopyRow("Characters (no spaces)", stats.charsWithoutSpaces.toString(), isMonospace = true)
       Spacer(Modifier.height(6.dp))
-      OmniCopyRow("Sentences", stats.sentences.toString())
+      OmniCopyRow("Sentences", stats.sentences.toString(), isMonospace = true)
       Spacer(Modifier.height(6.dp))
-      OmniCopyRow("Paragraphs", stats.paragraphs.toString())
+      OmniCopyRow("Paragraphs", stats.paragraphs.toString(), isMonospace = true)
       Spacer(Modifier.height(6.dp))
-      OmniCopyRow("Lines", stats.lines.toString())
+      OmniCopyRow("Lines", stats.lines.toString(), isMonospace = true)
       Spacer(Modifier.height(6.dp))
-      OmniCopyRow("UTF-8 Byte Size", "${stats.utf8Bytes} bytes")
+      OmniCopyRow("UTF-8 Byte Size", "${stats.utf8Bytes} bytes", isMonospace = true)
       Spacer(Modifier.height(6.dp))
-      OmniCopyRow("Estimated Reading Time", "${stats.readingSeconds} sec (~200 wpm)")
+      OmniCopyRow("Estimated Reading Time", "${stats.readingSeconds} sec (~200 wpm)", isMonospace = true)
       Spacer(Modifier.height(6.dp))
-      OmniCopyRow("Estimated Speaking Time", "${stats.speakingSeconds} sec (~130 wpm)")
+      OmniCopyRow("Estimated Speaking Time", "${stats.speakingSeconds} sec (~130 wpm)", isMonospace = true)
     }
   }
 }
@@ -255,7 +259,19 @@ fun FindAndReplaceScreen() {
       }
       Spacer(Modifier.height(6.dp))
       val err = matchesRes.exceptionOrNull()?.message
-      Text(err ?: "Matches: ${matches.size}" + if (matches.isNotEmpty()) " (Selected ${safeIdx + 1}/${matches.size})" else "", color = if (err != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary)
+      if (err != null) {
+        OmniBannerCard(
+          title = "Invalid Search Pattern",
+          message = err,
+          kind = OmniBannerKind.ERROR,
+        )
+      } else {
+        Text(
+          "Matches: ${matches.size}" + if (matches.isNotEmpty()) " (Selected ${safeIdx + 1}/${matches.size})" else "",
+          style = OmniTextStyles.tabularBody(MaterialTheme.typography.labelLarge),
+          color = MaterialTheme.colorScheme.primary,
+        )
+      }
       Spacer(Modifier.height(8.dp))
       Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         OmniOutlinedButton(enabled = matches.isNotEmpty(), onClick = {
@@ -363,7 +379,7 @@ fun TextByteSizeScreen() {
   val sizes = remember(text) { TextEngine.byteSizes(text) }
   Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
     OmniCard { OutlinedTextField(value = text, onValueChange = { text = it }, label = { Text("Input text") }, minLines = 3, modifier = Modifier.fillMaxWidth()) }
-    sizes.forEach { (enc, bytes) -> OmniCopyRow(enc, "$bytes bytes") }
+    sizes.forEach { (enc, bytes) -> OmniCopyRow(enc, "$bytes bytes", isMonospace = true) }
   }
 }
 
@@ -388,7 +404,11 @@ fun TextDiffScreen() {
           TextEngine.DiffOp.REMOVED -> "- " to MaterialTheme.colorScheme.error.copy(alpha = 0.22f)
           TextEngine.DiffOp.SAME -> "  " to Color.Transparent
         }
-        Text("$prefix${line.text}", modifier = Modifier.fillMaxWidth().background(bg).padding(horizontal = 6.dp, vertical = 2.dp), style = MaterialTheme.typography.bodyMedium)
+        Text(
+          "$prefix${line.text}",
+          modifier = Modifier.fillMaxWidth().background(bg).padding(horizontal = 6.dp, vertical = 2.dp),
+          style = OmniTextStyles.monoCode(MaterialTheme.typography.bodyMedium),
+        )
       }
     }
   }
@@ -463,12 +483,14 @@ fun SlugGeneratorScreen() {
     OmniCard {
       OutlinedTextField(value = title, onValueChange = { title = it }, label = { Text("Title or Heading") }, modifier = Modifier.fillMaxWidth())
       Spacer(Modifier.height(8.dp))
-      Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        FilterChip(selected = sep == "-", onClick = { sep = "-" }, label = { Text("Hyphen (-)") })
-        FilterChip(selected = sep == "_", onClick = { sep = "_" }, label = { Text("Underscore (_)") })
-      }
+      OmniSegmentedControl(
+        options = listOf("-", "_"),
+        selected = sep,
+        onSelect = { sep = it },
+        labelFor = { if (it == "-") "Hyphen (-)" else "Underscore (_)" },
+      )
     }
-    OmniCopyRow("URL Slug", slug)
+    OmniCopyRow("URL Slug", slug, isMonospace = true)
   }
 }
 
@@ -479,24 +501,28 @@ fun UrlInspectorScreen() {
   Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
     OmniCard { OutlinedTextField(value = raw, onValueChange = { raw = it }, label = { Text("URL to inspect") }, modifier = Modifier.fillMaxWidth()) }
     if (!info.valid) {
-      OmniCard { Text(info.error ?: "Invalid URL", color = MaterialTheme.colorScheme.error) }
+      OmniBannerCard(
+        title = "Invalid URL",
+        message = info.error ?: "Enter a valid http/https URL to inspect its components.",
+        kind = OmniBannerKind.ERROR,
+      )
     } else {
       OmniCard {
-        OmniCopyRow("Protocol / Scheme", info.scheme)
+        OmniCopyRow("Protocol / Scheme", info.scheme, isMonospace = true)
         Spacer(Modifier.height(6.dp))
-        OmniCopyRow("Host", info.host)
+        OmniCopyRow("Host", info.host, isMonospace = true)
         Spacer(Modifier.height(6.dp))
-        OmniCopyRow("Port", info.port)
+        OmniCopyRow("Port", info.port, isMonospace = true)
         Spacer(Modifier.height(6.dp))
-        OmniCopyRow("Path", info.path)
+        OmniCopyRow("Path", info.path, isMonospace = true)
         Spacer(Modifier.height(6.dp))
-        OmniCopyRow("Fragment", info.fragment)
+        OmniCopyRow("Fragment", info.fragment, isMonospace = true)
         if (info.queryParams.isNotEmpty()) {
           Spacer(Modifier.height(8.dp))
           OmniSectionHeader("Query Parameters")
           info.queryParams.forEach { (k, v) ->
             Spacer(Modifier.height(4.dp))
-            OmniCopyRow(k, v)
+            OmniCopyRow(k, v, isMonospace = true)
           }
         }
       }
@@ -513,14 +539,16 @@ fun HtmlEntityConverterScreen() {
   }
   Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
     OmniCard {
-      Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        FilterChip(selected = encodeMode, onClick = { encodeMode = true }, label = { Text("Encode") })
-        FilterChip(selected = !encodeMode, onClick = { encodeMode = false }, label = { Text("Decode") })
-      }
+      OmniSegmentedControl(
+        options = listOf(true, false),
+        selected = encodeMode,
+        onSelect = { encodeMode = it },
+        labelFor = { if (it) "Encode" else "Decode" },
+      )
       Spacer(Modifier.height(8.dp))
       OutlinedTextField(value = input, onValueChange = { input = it }, label = { Text("Input") }, minLines = 3, modifier = Modifier.fillMaxWidth())
     }
-    OmniCopyRow("Output", output)
+    OmniCopyRow("Output", output, isMonospace = true)
   }
 }
 
@@ -535,8 +563,15 @@ fun UnicodeExplorerScreen() {
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
           Text(info.symbol, style = MaterialTheme.typography.headlineMedium)
           Column(modifier = Modifier.weight(1f).padding(start = 12.dp)) {
-            Text("${info.codePointHex} (${info.decimal}) — ${info.name}", style = MaterialTheme.typography.labelLarge)
-            Text("${info.category} • UTF-8: ${info.utf8Hex}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(
+              "${info.codePointHex} (${info.decimal}) — ${info.name}",
+              style = OmniTextStyles.monoCode(MaterialTheme.typography.labelLarge),
+            )
+            Text(
+              "${info.category} • UTF-8: ${info.utf8Hex}",
+              style = OmniTextStyles.monoCode(MaterialTheme.typography.bodySmall),
+              color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
           }
         }
       }
@@ -561,8 +596,8 @@ fun CharFrequencyScreen() {
       freq.take(40).forEach { (ch, cnt) ->
         val pct = cnt * 100.0 / total
         Row(modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-          Text("'$ch'", fontWeight = FontWeight.Bold)
-          Text("$cnt (${"%.1f".format(pct)}%)")
+          Text("'$ch'", style = OmniTextStyles.monoCode(MaterialTheme.typography.bodyMedium), fontWeight = FontWeight.Bold)
+          Text("$cnt (${"%.1f".format(pct)}%)", style = OmniTextStyles.tabularBody(MaterialTheme.typography.bodyMedium))
         }
       }
     }
@@ -585,7 +620,7 @@ fun WordFrequencyScreen() {
       freq.take(40).forEach { (w, cnt) ->
         Row(modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp), horizontalArrangement = Arrangement.SpaceBetween) {
           Text(w, fontWeight = FontWeight.SemiBold)
-          Text("$cnt×")
+          Text("$cnt×", style = OmniTextStyles.tabularBody(MaterialTheme.typography.bodyMedium))
         }
       }
     }
@@ -610,11 +645,11 @@ fun ReadingSpeakingEstimatorScreen() {
       }
     }
     OmniCard {
-      OmniCopyRow("Word Count", "${stats.words} words")
+      OmniCopyRow("Word Count", "${stats.words} words", isMonospace = true)
       Spacer(Modifier.height(6.dp))
-      OmniCopyRow("Reading Duration", "${stats.readingSeconds / 60}m ${stats.readingSeconds % 60}s")
+      OmniCopyRow("Reading Duration", "${stats.readingSeconds / 60}m ${stats.readingSeconds % 60}s", isMonospace = true)
       Spacer(Modifier.height(6.dp))
-      OmniCopyRow("Speaking Duration", "${stats.speakingSeconds / 60}m ${stats.speakingSeconds % 60}s")
+      OmniCopyRow("Speaking Duration", "${stats.speakingSeconds / 60}m ${stats.speakingSeconds % 60}s", isMonospace = true)
     }
   }
 }

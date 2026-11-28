@@ -30,6 +30,27 @@ object OmniFonts {
   }
 }
 
+object OmniTextStyles {
+  fun tabularDisplay(base: TextStyle): TextStyle = base.copy(
+    fontFeatureSettings = "tnum",
+    fontWeight = FontWeight.Bold,
+  )
+
+  fun tabularTitle(base: TextStyle): TextStyle = base.copy(
+    fontFeatureSettings = "tnum",
+    fontWeight = FontWeight.SemiBold,
+  )
+
+  fun tabularBody(base: TextStyle): TextStyle = base.copy(
+    fontFeatureSettings = "tnum",
+  )
+
+  fun monoCode(base: TextStyle): TextStyle = base.copy(
+    fontFamily = OmniFonts.JetBrainsMono,
+    fontFeatureSettings = "tnum",
+  )
+}
+
 fun buildOmniTypography(
   displayChoice: StyleFontChoice,
   bodyChoice: StyleFontChoice,

@@ -469,6 +469,34 @@ data class ReleaseEntry(
 object ChangelogRegistry {
   val releases: List<ReleaseEntry> = listOf(
     ReleaseEntry(
+      versionName = "2.1",
+      versionCode = 2,
+      releaseDate = "2026-11-28",
+      channel = "Visual, Motion & Tactile Upgrade",
+      notes = "OmniKit V2.1 introduces a unified motion architecture, custom data visualizations, tactile audio/haptic controls, and visual polish across all 102 tools.",
+      added = listOf(
+        "4 selectable Motion Modes (Full, Balanced, Reduced, Minimal) plus tailored MotionPersonality profiles across all 50 Interface Styles.",
+        "Live Interactive Preview inside Appearance Playground alongside Haptic Intensity (Light, Medium, Strong) and subtle UI Sound Feedback controls.",
+        "Custom Canvas data visualizations (progress rings, donut charts, animated bar charts), OmniSegmentedControl, OmniBannerCard, and OmniEmptyState.",
+        "Per-tool dismissible onboarding hints and tabular/monospace numeric typography (OmniTextStyles) across calculators, formatters, and decoders.",
+      ),
+      improvements = listOf(
+        "Smoothed 360-degree North compass wrap interpolation with cardinal N/E/S/W dial labels, level-lock glow ring, and multi-bar dB sound meter.",
+        "Added pinch-to-zoom/pan preview with Before/After toggle in Image Compressor and live gradient/WCAG visualizers in Colour Studio.",
+        "Added compact dashboard grid toggle, default preferences in Settings, and adaptive NavigationRail on tablets/foldables.",
+      ),
+      fixes = listOf(
+        "Eliminated heading snap when rotating past 0/360 degrees in Digital Compass.",
+        "Improved Robolectric & unit test coverage for motion preferences, style presets, and changelog integrity.",
+      ),
+      knownLimitations = listOf(
+        "AVIF encoding is not universally supported by Android's native Bitmap.CompressFormat across API 24+; WebP, PNG, and JPEG are encoded natively.",
+        "Legacy binary .doc files rely on best-effort text run extraction; .docx, .pdf, and plain text provide full content inspection.",
+        "Sound Level Detector dB readings are uncalibrated device estimates and vary by microphone hardware.",
+        "Screen Ruler requires optional manual card calibration for exact physical millimetre/inch accuracy.",
+      ),
+    ),
+    ReleaseEntry(
       versionName = "1.0",
       versionCode = 1,
       releaseDate = "2026-11-27",
@@ -489,10 +517,7 @@ object ChangelogRegistry {
         "Initial baseline build verified with domain unit tests and Robolectric UI tests.",
       ),
       knownLimitations = listOf(
-        "AVIF encoding is not universally supported by Android's native Bitmap.CompressFormat across API 24+; WebP, PNG, and JPEG are encoded natively.",
-        "Legacy binary .doc files rely on best-effort text run extraction; .docx, .pdf, and plain text provide full content inspection.",
-        "Sound Level Detector dB readings are uncalibrated device estimates and vary by microphone hardware.",
-        "Screen Ruler requires optional manual card calibration for exact physical millimetre/inch accuracy.",
+        "AVIF encoding is not universally supported by Android's native Bitmap.CompressFormat across API 24+; WebP, PNG, and WebP/JPEG notes apply.",
       ),
     ),
   )

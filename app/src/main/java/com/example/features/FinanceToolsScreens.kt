@@ -1,7 +1,9 @@
 package com.example.features
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -11,11 +13,13 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
@@ -28,16 +32,24 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import com.example.core.design.DonutSlice
 import com.example.core.design.LocalSemanticColors
+import com.example.core.design.OmniAnimatedResultText
+import com.example.core.design.OmniBannerCard
+import com.example.core.design.OmniBannerKind
 import com.example.core.design.OmniCard
 import com.example.core.design.OmniCopyRow
+import com.example.core.design.OmniDonutChart
+import com.example.core.design.OmniProgressRing
 import com.example.core.design.OmniSectionHeader
+import com.example.core.design.OmniTextStyles
 import com.example.domain.CalculatorEngine
 import com.example.domain.MathStatsFinanceEngine
 
@@ -54,6 +66,8 @@ fun LoanEmiScreen() {
   val r = rateStr.toDoubleOrNull() ?: 0.0
   val m = (monthsStr.toIntOrNull() ?: 12).coerceIn(1, 600)
   val pre = prepayStr.toDoubleOrNull() ?: 0.0
+  val cs = MaterialTheme.colorScheme
+  val sem = LocalSemanticColors.current
 
   val res = remember(p, r, m, pre, paymentsPerYear, useFlatRate) {
     if (useFlatRate) MathStatsFinanceEngine.calculateFlatRateLoan(p, r, m / 12.0, paymentsPerYear)
@@ -85,28 +99,37 @@ fun LoanEmiScreen() {
 
     OmniCard {
       Text(if (useFlatRate) "Flat-Rate Periodic Payment" else "Reducing-Balance EMI", style = MaterialTheme.typography.labelMedium)
-      Text(CalculatorEngine.formatNumber(res.emi, 2), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
-      Spacer(Modifier.height(8.dp))
+      OmniAnimatedResultText(
+        text = CalculatorEngine.formatNumber(res.emi, 2),
+        style = OmniTextStyles.tabularDisplay(MaterialTheme.typography.headlineMedium),
+      )
+      if (res.totalPayment > 0) {
+        Spacer(Modifier.height(12.dp))
+        OmniDonutChart(
+          slices = listOf(
+            DonutSlice("Principal", p, cs.primary, CalculatorEngine.formatNumber(p, 0)),
+            DonutSlice("Interest", res.totalInterest, sem.warning, CalculatorEngine.formatNumber(res.totalInterest, 0)),
+          ),
+          centerTitle = CalculatorEngine.formatNumber(res.totalPayment, 0),
+          centerSubtitle = "Total Outflow",
+        )
+      }
+      Spacer(Modifier.height(10.dp))
       OmniCopyRow("Total Interest", CalculatorEngine.formatNumber(res.totalInterest, 2))
       Spacer(Modifier.height(6.dp))
       OmniCopyRow("Total Payment (Principal + Interest)", CalculatorEngine.formatNumber(res.totalPayment, 2))
-      if (res.totalPayment > 0) {
-        val principalRatio = (p / res.totalPayment).toFloat().coerceIn(0f, 1f)
-        Spacer(Modifier.height(8.dp))
-        Text("Principal vs Interest Share (${(principalRatio * 100).toInt()}% / ${100 - (principalRatio * 100).toInt()}%)", style = MaterialTheme.typography.bodySmall)
-        LinearProgressIndicator(progress = { principalRatio }, modifier = Modifier.fillMaxWidth())
-      }
     }
 
     if (res.schedule.isNotEmpty()) {
       OmniCard {
         OmniSectionHeader("Amortization Schedule (First 24 Periods)")
+        Spacer(Modifier.height(6.dp))
         res.schedule.take(24).forEach { row ->
           Row(modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text("#${row.period}", style = MaterialTheme.typography.bodySmall)
-            Text("P: ${CalculatorEngine.formatNumber(row.principalPaid, 0)}", style = MaterialTheme.typography.bodySmall)
-            Text("I: ${CalculatorEngine.formatNumber(row.interestPaid, 0)}", style = MaterialTheme.typography.bodySmall)
-            Text("Bal: ${CalculatorEngine.formatNumber(row.remainingBalance, 0)}", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
+            Text("#${row.period}", style = OmniTextStyles.tabularBody(MaterialTheme.typography.bodySmall))
+            Text("P: ${CalculatorEngine.formatNumber(row.principalPaid, 0)}", style = OmniTextStyles.tabularBody(MaterialTheme.typography.bodySmall))
+            Text("I: ${CalculatorEngine.formatNumber(row.interestPaid, 0)}", style = OmniTextStyles.tabularBody(MaterialTheme.typography.bodySmall))
+            Text("Bal: ${CalculatorEngine.formatNumber(row.remainingBalance, 0)}", style = OmniTextStyles.tabularBody(MaterialTheme.typography.bodySmall), fontWeight = FontWeight.SemiBold)
           }
         }
       }
@@ -119,7 +142,7 @@ fun SavingsGoalScreen() {
   var targetStr by remember { mutableStateOf("100000") }
   var currentStr by remember { mutableStateOf("25000") }
   var contribStr by remember { mutableStateOf("3500") }
-  var contribFreq by remember { mutableIntStateOf(12) } // 52 weekly, 12 monthly, 1 yearly
+  var contribFreq by remember { mutableIntStateOf(12) }
   var rateStr by remember { mutableStateOf("6.0") }
   var targetMonthsStr by remember { mutableStateOf("18") }
 
@@ -151,8 +174,23 @@ fun SavingsGoalScreen() {
       }
     }
     OmniCard {
-      Text("Progress: ${"%.1f".format(res.progressPercent)}%", fontWeight = FontWeight.Bold)
-      LinearProgressIndicator(progress = { (res.progressPercent / 100.0).toFloat() }, modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp))
+      Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+        OmniProgressRing(
+          progress = (res.progressPercent / 100.0).toFloat(),
+          size = 148.dp,
+          activeColor = if (res.progressPercent >= 100.0) LocalSemanticColors.current.success else MaterialTheme.colorScheme.primary,
+        ) {
+          Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(
+              "${"%.1f".format(res.progressPercent)}%",
+              style = OmniTextStyles.tabularDisplay(MaterialTheme.typography.headlineSmall),
+              color = MaterialTheme.colorScheme.primary,
+            )
+            Text("Funded", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+          }
+        }
+      }
+      Spacer(Modifier.height(10.dp))
       OmniCopyRow("Remaining Amount", CalculatorEngine.formatNumber(res.remainingAmount, 2))
       Spacer(Modifier.height(6.dp))
       OmniCopyRow("Estimated Time to Goal", if (res.monthsToGoal >= 1200) "100+ years" else "${res.monthsToGoal} months")
@@ -211,15 +249,34 @@ fun InterestCalculatorScreen() {
     }
 
     OmniCard {
+      OmniDonutChart(
+        slices = listOf(
+          DonutSlice("Contributions", res.totalContributions, sem.info, CalculatorEngine.formatNumber(res.totalContributions, 0)),
+          DonutSlice("Interest", res.totalInterest, cs.primary, CalculatorEngine.formatNumber(res.totalInterest, 0)),
+        ),
+        centerTitle = CalculatorEngine.formatNumber(res.finalAmount, 0),
+        centerSubtitle = "Final Balance",
+      )
+      Spacer(Modifier.height(10.dp))
       OmniCopyRow("Final Balance", CalculatorEngine.formatNumber(res.finalAmount, 2))
       Spacer(Modifier.height(6.dp))
       OmniCopyRow("Total Contributions", CalculatorEngine.formatNumber(res.totalContributions, 2))
       Spacer(Modifier.height(6.dp))
       OmniCopyRow("Total Interest Earned", CalculatorEngine.formatNumber(res.totalInterest, 2))
       if (res.points.size >= 2) {
-        Spacer(Modifier.height(10.dp))
-        Text("Growth Chart (Balance vs Contributions)", style = MaterialTheme.typography.labelMedium)
-        Canvas(modifier = Modifier.fillMaxWidth().height(150.dp).padding(top = 8.dp)) {
+        Spacer(Modifier.height(12.dp))
+        OmniSectionHeader("Growth Curve")
+        Spacer(Modifier.height(4.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+          LegendDot(cs.primary, "Total Balance")
+          LegendDot(sem.info, "Contributions")
+        }
+        Canvas(modifier = Modifier.fillMaxWidth().height(160.dp).padding(top = 8.dp)) {
+          val gridColor = cs.onSurface.copy(alpha = 0.1f)
+          for (i in 0..3) {
+            val gy = size.height * (i / 3f)
+            drawLine(gridColor, Offset(0f, gy), Offset(size.width, gy), strokeWidth = 1f)
+          }
           val maxVal = res.points.maxOf { it.balance }.coerceAtLeast(1.0).toFloat()
           val stepX = size.width / (res.points.size - 1).coerceAtLeast(1)
           val balPath = Path()
@@ -236,6 +293,15 @@ fun InterestCalculatorScreen() {
         }
       }
     }
+  }
+}
+
+@Composable
+private fun LegendDot(color: androidx.compose.ui.graphics.Color, label: String) {
+  Row(verticalAlignment = Alignment.CenterVertically) {
+    Box(Modifier.size(8.dp).clip(CircleShape).background(color))
+    Spacer(Modifier.width(4.dp))
+    Text(label, style = MaterialTheme.typography.labelSmall)
   }
 }
 
@@ -284,17 +350,29 @@ fun TaxCalculatorScreen() {
       }
     }
     OmniCard {
+      OmniDonutChart(
+        slices = listOf(
+          DonutSlice("Net Amount", res.netAmount, MaterialTheme.colorScheme.primary, CalculatorEngine.formatNumber(res.netAmount, 2)),
+          DonutSlice("Tax", res.taxAmount, LocalSemanticColors.current.warning, CalculatorEngine.formatNumber(res.taxAmount, 2)),
+        ),
+        centerTitle = CalculatorEngine.formatNumber(res.grossAmount, 2),
+        centerSubtitle = "Gross Total",
+      )
+      Spacer(Modifier.height(10.dp))
       OmniCopyRow("Pre-Tax (Net) Amount", CalculatorEngine.formatNumber(res.netAmount, 2))
       Spacer(Modifier.height(6.dp))
       res.componentBreakdown.forEach { (name, amt) ->
-        OmniCopyRow("$name", CalculatorEngine.formatNumber(amt, 2))
+        OmniCopyRow(name, CalculatorEngine.formatNumber(amt, 2))
         Spacer(Modifier.height(4.dp))
       }
       OmniCopyRow("Total Tax", CalculatorEngine.formatNumber(res.taxAmount, 2))
       Spacer(Modifier.height(6.dp))
       OmniCopyRow("Final Gross Price", CalculatorEngine.formatNumber(res.grossAmount, 2))
-      Spacer(Modifier.height(8.dp))
-      Text("For estimation only; not an official tax filing or legal compliance tool.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
+    OmniBannerCard(
+      title = "Estimation Notice",
+      message = "For quick estimation only; not an official tax filing or legal compliance tool.",
+      kind = OmniBannerKind.INFO,
+    )
   }
 }

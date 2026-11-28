@@ -2,12 +2,18 @@ package com.example
 
 import android.content.Context
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToIndex
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
 import androidx.test.core.app.ApplicationProvider
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -23,6 +29,18 @@ class ExampleRobolectricTest {
   @get:Rule
   val composeRule = createAndroidComposeRule<MainActivity>()
 
+  private fun dismissSplashAndOnboardingIfPresent() {
+    composeRule.waitForIdle()
+    if (composeRule.onAllNodesWithTag("splash_skip_button").fetchSemanticsNodes().isNotEmpty()) {
+      composeRule.onNodeWithTag("splash_skip_button").performClick()
+      composeRule.waitForIdle()
+    }
+    if (composeRule.onAllNodesWithTag("home_onboarding_dismiss").fetchSemanticsNodes().isNotEmpty()) {
+      composeRule.onNodeWithTag("home_onboarding_dismiss").performClick()
+      composeRule.waitForIdle()
+    }
+  }
+
   @Test
   fun `app name matches OmniKit`() {
     val context = ApplicationProvider.getApplicationContext<Context>()
@@ -32,17 +50,23 @@ class ExampleRobolectricTest {
 
   @Test
   fun `home dashboard search onboarding and expanded about hub work`() {
-    composeRule.waitForIdle()
+    dismissSplashAndOnboardingIfPresent()
     composeRule.onNodeWithText("OmniKit").assertIsDisplayed()
     composeRule.onNodeWithText("Everything you need. All in one kit.", substring = true).assertIsDisplayed()
 
-    // Dismiss onboarding banner and use search
-    composeRule.onNodeWithTag("home_onboarding_dismiss").performClick()
-    composeRule.waitForIdle()
+    // Use Search, verify empty state reset, then find Percentage Calculator
     composeRule.onNodeWithTag("home_search_bar").performClick()
     composeRule.waitForIdle()
-    composeRule.onNodeWithTag("search_tools_input").performTextInput("percentage")
+    composeRule.onNodeWithTag("search_tools_input").performTextInput("zzzz_nonexistent_tool")
     composeRule.waitForIdle()
+    composeRule.onNodeWithTag("search_results_list").performScrollToNode(hasText("Reset Search"))
+    composeRule.onNodeWithText("No Matching Tools Found").assertIsDisplayed()
+    composeRule.onNodeWithText("Reset Search").performClick()
+    composeRule.waitForIdle()
+    composeRule.onNodeWithTag("search_results_list").performScrollToIndex(0)
+    composeRule.onNodeWithTag("search_tools_input").performTextReplacement("percentage")
+    composeRule.waitForIdle()
+    composeRule.onNodeWithTag("search_results_list").performScrollToNode(hasTestTag("tool_row_percentage_calculator"))
     composeRule.onNodeWithTag("tool_row_percentage_calculator").assertIsDisplayed()
     composeRule.onNodeWithTag("nav_back_button").performClick()
     composeRule.waitForIdle()
@@ -51,7 +75,7 @@ class ExampleRobolectricTest {
     composeRule.onNodeWithTag("home_about_icon").performClick()
     composeRule.waitForIdle()
     composeRule.onNodeWithTag("about_creator_card").performScrollTo().assertIsDisplayed()
-    composeRule.onNodeWithText("cuntfucker", substring = true).assertIsDisplayed()
+    composeRule.onNodeWithText("cuntfucker", substring = false).assertIsDisplayed()
     composeRule.onNodeWithTag("about_ai_card").performScrollTo().assertIsDisplayed()
     composeRule.onNodeWithText("ChatGPT — OpenAI", substring = true).assertIsDisplayed()
     composeRule.onNodeWithText("Gemini 4 Hydrogen — Google", substring = true).assertIsDisplayed()
@@ -64,31 +88,58 @@ class ExampleRobolectricTest {
     composeRule.onNodeWithTag("nav_back_button").performClick()
     composeRule.waitForIdle()
 
-    // Navigate into Tech Stack & Licences
+    // Navigate into Tech Stack & Changelog sub-screens
     composeRule.onNodeWithTag("about_open_tech").performScrollTo().performClick()
     composeRule.waitForIdle()
-    composeRule.onNodeWithText("Technology Behind OmniKit").assertIsDisplayed()
+    composeRule.onNodeWithText("Core Development").assertIsDisplayed()
+    composeRule.onNodeWithTag("nav_back_button").performClick()
+    composeRule.waitForIdle()
+
+    composeRule.onNodeWithTag("about_open_changelog").performScrollTo().performClick()
+    composeRule.waitForIdle()
+    composeRule.onNodeWithText("OmniKit V2.1 introduces", substring = true).assertIsDisplayed()
   }
 
   @Test
   fun `interface style and colour theme switch independently`() {
-    composeRule.waitForIdle()
-    composeRule.onNodeWithTag("home_onboarding_dismiss").performClick()
-    composeRule.waitForIdle()
+    dismissSplashAndOnboardingIfPresent()
     composeRule.onNodeWithTag("home_styles_button").performClick()
     composeRule.waitForIdle()
-    composeRule.onNodeWithTag("style_item_neubrutalism").performClick()
+    composeRule.onNodeWithTag("style_list").performScrollToNode(hasTestTag("style_item_neo_brutalism"))
+    composeRule.onNodeWithTag("style_item_neo_brutalism").performClick()
     composeRule.waitForIdle()
     composeRule.onNodeWithTag("nav_back_button").performClick()
     composeRule.waitForIdle()
 
     composeRule.onNodeWithTag("home_themes_button").performClick()
     composeRule.waitForIdle()
+    composeRule.onNodeWithTag("theme_list").performScrollToNode(hasTestTag("theme_item_cyber_neon"))
     composeRule.onNodeWithTag("theme_item_cyber_neon").performClick()
     composeRule.waitForIdle()
     composeRule.onNodeWithTag("nav_back_button").performClick()
     composeRule.waitForIdle()
 
-    composeRule.onNodeWithText("Neubrutalism • Cyber Neon", substring = true).assertIsDisplayed()
+    composeRule.onNodeWithText("Neo-Brutalism • Cyber Neon", substring = true).assertIsDisplayed()
+  }
+
+  @Test
+  fun `appearance playground and settings motion modes work`() {
+    dismissSplashAndOnboardingIfPresent()
+
+    // Open Appearance Playground and verify Live Preview & Motion Modes
+    composeRule.onNodeWithTag("home_appearance_icon").performClick()
+    composeRule.waitForIdle()
+    composeRule.onNodeWithText("Live Interactive Preview").assertIsDisplayed()
+    composeRule.onNodeWithTag("motion_mode_REDUCED").performScrollTo().performClick()
+    composeRule.waitForIdle()
+    composeRule.onNodeWithTag("nav_back_button").performClick()
+    composeRule.waitForIdle()
+
+    // Open Settings and verify 4 Motion Modes are exposed
+    composeRule.onNodeWithTag("home_settings_icon").performClick()
+    composeRule.waitForIdle()
+    composeRule.onNodeWithTag("settings_motion_FULL").performScrollTo().assertIsDisplayed()
+    composeRule.onNodeWithTag("settings_motion_MINIMAL").performScrollTo().performClick()
+    composeRule.waitForIdle()
   }
 }

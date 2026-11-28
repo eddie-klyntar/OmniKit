@@ -25,13 +25,15 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowDownward
 import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Description
+import androidx.compose.material.icons.filled.FindInPage
 import androidx.compose.material.icons.filled.FolderOpen
+import androidx.compose.material.icons.filled.Reorder
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
@@ -47,16 +49,23 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.core.design.LocalSemanticColors
+import com.example.core.design.OmniBannerCard
+import com.example.core.design.OmniBannerKind
 import com.example.core.design.OmniButton
 import com.example.core.design.OmniCard
 import com.example.core.design.OmniCopyRow
+import com.example.core.design.OmniEmptyState
+import com.example.core.design.OmniLoadingCard
 import com.example.core.design.OmniOutlinedButton
 import com.example.core.design.OmniSectionHeader
+import com.example.core.design.OmniSegmentedControl
+import com.example.core.design.OmniTextStyles
 import com.example.core.design.copyToClipboard
 import com.example.domain.DocumentEngine
 import com.example.domain.DocumentRecord
@@ -178,28 +187,51 @@ fun DuplicateDocumentFinderScreen() {
     }
 
     if (isScanning) {
-      OmniCard {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-          CircularProgressIndicator(modifier = Modifier.size(24.dp))
-          Text("Hashing & extracting text from documents...")
-        }
-      }
+      OmniLoadingCard("Hashing & extracting text from documents…")
     }
 
-    if (records.isNotEmpty() && !isScanning) {
+    if (records.isEmpty() && !isScanning) {
+      OmniEmptyState(
+        icon = Icons.Default.FindInPage,
+        title = "Find Exact & Near-Duplicate Documents",
+        subtitle = "Pick files or a folder above to compute SHA-256 digests and normalized text similarity offline.",
+        actionLabel = "Pick Documents",
+        onAction = {
+          multiDocPicker.launch(arrayOf("application/pdf", "text/plain", "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "application/msword", "*/*"))
+        },
+      )
+    } else if (records.isNotEmpty() && !isScanning) {
       OmniCard {
-        Text("Scanned ${records.size} documents • ${groups.size} duplicate group(s) found", fontWeight = FontWeight.Bold)
+        Text(
+          "Scanned ${records.size} documents • ${groups.size} duplicate group(s) found",
+          style = OmniTextStyles.tabularTitle(MaterialTheme.typography.titleMedium),
+        )
+      }
+      if (groups.isEmpty()) {
+        OmniBannerCard(
+          title = "No Duplicates Detected",
+          message = "All scanned documents are below the ${similarityThreshold.roundToInt()}% similarity threshold.",
+          kind = OmniBannerKind.SUCCESS,
+        )
       }
       groups.forEachIndexed { idx, g ->
         OmniCard {
-          Text("Group ${idx + 1}: ${g.kind.label}", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
-          Text("Whole-document similarity: ${g.similarityPercent}%", style = MaterialTheme.typography.bodySmall)
+          Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            Text("Group ${idx + 1}: ${g.kind.label}", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+            Text("${g.similarityPercent}% match", style = OmniTextStyles.tabularBody(MaterialTheme.typography.labelLarge), fontWeight = FontWeight.Bold, color = sem.warning)
+          }
           Spacer(Modifier.height(6.dp))
+          LinearProgressIndicator(
+            progress = { (g.similarityPercent / 100f).coerceIn(0f, 1f) },
+            color = if (g.similarityPercent >= 99) MaterialTheme.colorScheme.error else sem.warning,
+            modifier = Modifier.fillMaxWidth().height(7.dp).clip(MaterialTheme.shapes.small),
+          )
+          Spacer(Modifier.height(8.dp))
           g.documents.forEach { doc ->
             Row(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
               Column(modifier = Modifier.weight(1f)) {
                 Text(doc.name, fontWeight = FontWeight.SemiBold)
-                Text("${doc.format} • ${doc.sizeBytes} bytes • SHA256 ${doc.fileSha256.take(10)}…", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("${doc.format} • ${doc.sizeBytes} bytes • SHA256 ${doc.fileSha256.take(10)}…", style = OmniTextStyles.monoCode(MaterialTheme.typography.bodySmall), color = MaterialTheme.colorScheme.onSurfaceVariant)
               }
               TextButton(onClick = { inspectDoc = doc }) { Text("Inspect") }
               TextButton(onClick = {
@@ -227,12 +259,11 @@ fun DuplicateDocumentFinderScreen() {
 
       val unreadable = records.filter { !it.readable }
       if (unreadable.isNotEmpty()) {
-        OmniCard {
-          OmniSectionHeader("Unsupported / Unreadable Files (${unreadable.size})")
-          unreadable.forEach { u ->
-            Text("• ${u.name} (${u.format}): ${u.errorNote}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
-          }
-        }
+        OmniBannerCard(
+          title = "Unsupported / Unreadable Files (${unreadable.size})",
+          message = unreadable.joinToString("\n") { "• ${it.name} (${it.format}): ${it.errorNote}" },
+          kind = OmniBannerKind.WARNING,
+        )
       }
     }
   }
@@ -266,10 +297,12 @@ fun PdfInfoViewerScreen() {
   val context = LocalContext.current
   val scope = rememberCoroutineScope()
   var info by remember { mutableStateOf<PdfMetadataInfo?>(null) }
+  var isLoading by remember { mutableStateOf(false) }
   var error by remember { mutableStateOf<String?>(null) }
 
   val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
     if (uri != null) {
+      isLoading = true
       scope.launch(Dispatchers.IO) {
         var name = "document.pdf"
         context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
@@ -277,6 +310,7 @@ fun PdfInfoViewerScreen() {
         }
         val res = DocumentEngine.readPdfMetadata(context.contentResolver, uri, name)
         withContext(Dispatchers.Main) {
+          isLoading = false
           res.onSuccess { info = it; error = null }.onFailure { error = it.message }
         }
       }
@@ -284,35 +318,48 @@ fun PdfInfoViewerScreen() {
   }
 
   Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-    OmniCard {
-      OmniButton(onClick = { picker.launch(arrayOf("application/pdf")) }, modifier = Modifier.fillMaxWidth()) {
-        Text("Select PDF File")
-      }
-      error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-    }
-    info?.let { p ->
+    if (info == null && !isLoading && error == null) {
+      OmniEmptyState(
+        icon = Icons.Default.Description,
+        title = "Inspect PDF Metadata",
+        subtitle = "Open any local PDF file to view page count, page size, PDF version, encryption flag, and author/producer fields.",
+        actionLabel = "Select PDF File",
+        onAction = { picker.launch(arrayOf("application/pdf")) },
+      )
+    } else {
       OmniCard {
-        OmniCopyRow("File Name", p.fileName)
-        Spacer(Modifier.height(6.dp))
-        OmniCopyRow("Page Count", p.pageCount.toString())
-        Spacer(Modifier.height(6.dp))
-        OmniCopyRow("First Page Size", p.firstPageSizePoints)
-        Spacer(Modifier.height(6.dp))
-        OmniCopyRow("PDF Version", p.pdfVersion)
-        Spacer(Modifier.height(6.dp))
-        OmniCopyRow("Encrypted", if (p.isEncrypted) "Yes" else "No")
-        Spacer(Modifier.height(6.dp))
-        OmniCopyRow("Title", p.title)
-        Spacer(Modifier.height(6.dp))
-        OmniCopyRow("Author", p.author)
-        Spacer(Modifier.height(6.dp))
-        OmniCopyRow("Creator", p.creator)
-        Spacer(Modifier.height(6.dp))
-        OmniCopyRow("Producer", p.producer)
-        Spacer(Modifier.height(6.dp))
-        OmniCopyRow("Created", p.createdDate)
-        Spacer(Modifier.height(6.dp))
-        OmniCopyRow("Modified", p.modifiedDate)
+        OmniOutlinedButton(onClick = { picker.launch(arrayOf("application/pdf")) }, modifier = Modifier.fillMaxWidth()) {
+          Text("Select Another PDF File")
+        }
+      }
+      if (isLoading) OmniLoadingCard("Reading PDF document structure…")
+      error?.let {
+        OmniBannerCard(title = "Could Not Read PDF", message = it, kind = OmniBannerKind.ERROR)
+      }
+      info?.let { p ->
+        OmniCard {
+          OmniCopyRow("File Name", p.fileName)
+          Spacer(Modifier.height(6.dp))
+          OmniCopyRow("Page Count", p.pageCount.toString(), isMonospace = true)
+          Spacer(Modifier.height(6.dp))
+          OmniCopyRow("First Page Size", p.firstPageSizePoints, isMonospace = true)
+          Spacer(Modifier.height(6.dp))
+          OmniCopyRow("PDF Version", p.pdfVersion, isMonospace = true)
+          Spacer(Modifier.height(6.dp))
+          OmniCopyRow("Encrypted", if (p.isEncrypted) "Yes" else "No")
+          Spacer(Modifier.height(6.dp))
+          OmniCopyRow("Title", p.title)
+          Spacer(Modifier.height(6.dp))
+          OmniCopyRow("Author", p.author)
+          Spacer(Modifier.height(6.dp))
+          OmniCopyRow("Creator", p.creator)
+          Spacer(Modifier.height(6.dp))
+          OmniCopyRow("Producer", p.producer)
+          Spacer(Modifier.height(6.dp))
+          OmniCopyRow("Created", p.createdDate, isMonospace = true)
+          Spacer(Modifier.height(6.dp))
+          OmniCopyRow("Modified", p.modifiedDate, isMonospace = true)
+        }
       }
     }
   }
@@ -325,12 +372,14 @@ fun PdfPageReorderScreen() {
   var sourceUri by remember { mutableStateOf<Uri?>(null) }
   var pageItems by remember { mutableStateOf<List<Pair<Int, Bitmap?>>>(emptyList()) }
   var selectedSet by remember { mutableStateOf<Set<Int>>(emptySet()) }
-  var status by remember { mutableStateOf<String?>(null) }
+  var isLoading by remember { mutableStateOf(false) }
+  var status by remember { mutableStateOf<Pair<String, Boolean>?>(null) }
 
   val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
     if (uri != null) {
       sourceUri = uri
       status = null
+      isLoading = true
       scope.launch(Dispatchers.IO) {
         val rendered = runCatching {
           context.contentResolver.openFileDescriptor(uri, "r")?.use { pfd ->
@@ -351,6 +400,7 @@ fun PdfPageReorderScreen() {
         withContext(Dispatchers.Main) {
           pageItems = rendered
           selectedSet = rendered.map { it.first }.toSet()
+          isLoading = false
         }
       }
     }
@@ -360,29 +410,45 @@ fun PdfPageReorderScreen() {
     val src = sourceUri ?: return@rememberLauncherForActivityResult
     if (outUri != null) {
       val order = pageItems.map { it.first }.filter { it in selectedSet }
+      isLoading = true
       scope.launch(Dispatchers.IO) {
         val res = context.contentResolver.openOutputStream(outUri)?.use { out ->
           DocumentEngine.extractReorderPdfPages(context.contentResolver, src, order, out)
         }
         withContext(Dispatchers.Main) {
-          status = if (res?.isSuccess == true) "Saved reordered PDF with ${order.size} pages." else "Failed: ${res?.exceptionOrNull()?.message}"
+          isLoading = false
+          status = if (res?.isSuccess == true) ("Saved reordered PDF with ${order.size} pages." to true)
+          else ("Failed: ${res?.exceptionOrNull()?.message}" to false)
         }
       }
     }
   }
 
   Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-    OmniCard {
-      OmniButton(onClick = { picker.launch(arrayOf("application/pdf")) }, modifier = Modifier.fillMaxWidth()) {
-        Text("Choose PDF to Reorder / Extract")
-      }
-      if (pageItems.isNotEmpty()) {
-        Spacer(Modifier.height(8.dp))
-        OmniOutlinedButton(onClick = { saver.launch("reordered_pages.pdf") }, modifier = Modifier.fillMaxWidth()) {
-          Text("Save Selected (${selectedSet.size}) Pages as New PDF")
+    if (pageItems.isEmpty() && !isLoading) {
+      OmniEmptyState(
+        icon = Icons.Default.Reorder,
+        title = "Reorder & Extract PDF Pages",
+        subtitle = "Pick a PDF file to preview thumbnails, toggle pages in/out, move pages up or down, and save a new PDF.",
+        actionLabel = "Choose PDF",
+        onAction = { picker.launch(arrayOf("application/pdf")) },
+      )
+    } else {
+      if (isLoading) OmniLoadingCard("Rendering PDF pages…")
+      OmniCard {
+        OmniOutlinedButton(onClick = { picker.launch(arrayOf("application/pdf")) }, modifier = Modifier.fillMaxWidth()) {
+          Text("Choose Another PDF")
+        }
+        if (pageItems.isNotEmpty()) {
+          Spacer(Modifier.height(8.dp))
+          OmniButton(onClick = { saver.launch("reordered_pages.pdf") }, modifier = Modifier.fillMaxWidth()) {
+            Text("Save Selected (${selectedSet.size}) Pages as New PDF")
+          }
         }
       }
-      status?.let { Text(it, color = MaterialTheme.colorScheme.primary) }
+      status?.let { (msg, ok) ->
+        OmniBannerCard(title = if (ok) "PDF Saved" else "Export Failed", message = msg, kind = if (ok) OmniBannerKind.SUCCESS else OmniBannerKind.ERROR)
+      }
     }
 
     pageItems.forEachIndexed { listIdx, (origIdx, thumb) ->
@@ -482,10 +548,12 @@ fun PdfMergeSplitScreen() {
   }
 
   Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-      FilterChip(selected = isMergeMode, onClick = { isMergeMode = true }, label = { Text("Merge PDFs") })
-      FilterChip(selected = !isMergeMode, onClick = { isMergeMode = false }, label = { Text("Split PDF") })
-    }
+    OmniSegmentedControl(
+      options = listOf(true, false),
+      selected = isMergeMode,
+      onSelect = { isMergeMode = it },
+      labelFor = { if (it) "Merge PDFs" else "Split PDF" },
+    )
 
     OmniCard {
       if (isMergeMode) {
@@ -506,7 +574,7 @@ fun PdfMergeSplitScreen() {
         }
         if (splitTotalPages > 0) {
           Spacer(Modifier.height(8.dp))
-          Text("Total pages: $splitTotalPages")
+          Text("Total pages: $splitTotalPages", style = OmniTextStyles.tabularBody(MaterialTheme.typography.bodyMedium))
           OutlinedTextField(value = splitRangeSpec, onValueChange = { splitRangeSpec = it }, label = { Text("Page ranges (e.g., 1-3, 5)") }, modifier = Modifier.fillMaxWidth())
           Spacer(Modifier.height(8.dp))
           OmniOutlinedButton(onClick = { splitSaver.launch("split_output.pdf") }, modifier = Modifier.fillMaxWidth()) {
@@ -514,7 +582,13 @@ fun PdfMergeSplitScreen() {
           }
         }
       }
-      status?.let { Spacer(Modifier.height(6.dp)); Text(it, color = MaterialTheme.colorScheme.primary) }
+    }
+    status?.let {
+      OmniBannerCard(
+        title = "PDF Operation",
+        message = it,
+        kind = if (it.contains("fail", ignoreCase = true) || it.contains("invalid", ignoreCase = true)) OmniBannerKind.ERROR else OmniBannerKind.SUCCESS,
+      )
     }
   }
 }

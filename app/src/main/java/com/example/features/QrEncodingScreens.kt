@@ -34,6 +34,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.QrCodeScanner
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -55,7 +57,6 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -63,12 +64,15 @@ import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.example.core.design.LocalSemanticColors
+import com.example.core.design.OmniBannerCard
+import com.example.core.design.OmniBannerKind
 import com.example.core.design.OmniButton
 import com.example.core.design.OmniCard
 import com.example.core.design.OmniCopyRow
+import com.example.core.design.OmniEmptyState
 import com.example.core.design.OmniOutlinedButton
 import com.example.core.design.OmniSectionHeader
-import com.example.core.design.copyToClipboard
+import com.example.core.design.OmniTextStyles
 import com.example.domain.EncodingAlgorithm
 import com.example.domain.EncodingEngine
 import com.example.domain.HashAlgorithm
@@ -111,13 +115,11 @@ fun EncodingToolkitScreen() {
       .padding(16.dp),
     verticalArrangement = Arrangement.spacedBy(12.dp),
   ) {
-    OmniCard {
-      Text(
-        "Note: Encodings & classical ciphers transform text representations — they are reversible formats, NOT secure cryptography.",
-        style = MaterialTheme.typography.bodySmall,
-        color = LocalSemanticColors.current.warning,
-      )
-    }
+    OmniBannerCard(
+      title = "Reversible Format Notice",
+      message = "Encodings & classical ciphers transform text representations — they are reversible formats, NOT secure cryptography.",
+      kind = OmniBannerKind.WARNING,
+    )
 
     groups.forEach { (groupName, algos) ->
       OmniCard {
@@ -184,14 +186,14 @@ fun EncodingToolkitScreen() {
         ) { Text("Decode") }
       }
       if (errorMsg != null) {
-        Spacer(Modifier.height(6.dp))
-        Text(errorMsg!!, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+        Spacer(Modifier.height(8.dp))
+        OmniBannerCard(title = "Encoding Error", message = errorMsg!!, kind = OmniBannerKind.ERROR)
       }
     }
 
     if (output.isNotEmpty()) {
       OmniCard {
-        OmniCopyRow("Output (${selected.title})", output)
+        OmniCopyRow("Output (${selected.title})", output, isMonospace = true)
         Spacer(Modifier.height(6.dp))
         OmniOutlinedButton(onClick = { input = output }) { Text("Swap Output → Input") }
       }
@@ -379,10 +381,10 @@ fun QrGeneratorScreen() {
           )
         }
         Spacer(Modifier.height(8.dp))
-        Text(
-          text = if (verifiedText != null) "Self-check passed: ZXing decoded payload (${verifiedText.length} chars)" else "Readability check unavailable",
-          style = MaterialTheme.typography.bodySmall,
-          color = if (verifiedText != null) LocalSemanticColors.current.success else LocalSemanticColors.current.warning,
+        OmniBannerCard(
+          title = if (verifiedText != null) "Self-Check Passed" else "Readability Check Unavailable",
+          message = if (verifiedText != null) "ZXing decoded payload cleanly (${verifiedText.length} chars)." else "Could not verify decoded payload automatically.",
+          kind = if (verifiedText != null) OmniBannerKind.SUCCESS else OmniBannerKind.WARNING,
         )
         Spacer(Modifier.height(8.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -617,11 +619,24 @@ fun QrBarcodeScannerScreen() {
       }
     }
 
+    if (!hasCameraPermission && !cameraActive && scannedResult == null) {
+      OmniEmptyState(
+        icon = Icons.Default.QrCodeScanner,
+        title = "Scan Any QR or Barcode",
+        subtitle = "Grant Camera permission for live scanning or use Scan Photo to decode any code offline from your gallery.",
+        actionLabel = "Grant Camera",
+        onAction = { permLauncher.launch(Manifest.permission.CAMERA) },
+      )
+    }
+
     scannedResult?.let { result ->
+      OmniBannerCard(
+        title = "Code Decoded",
+        message = scanSource,
+        kind = OmniBannerKind.SUCCESS,
+      )
       OmniCard {
-        Text(scanSource, style = MaterialTheme.typography.labelMedium, color = LocalSemanticColors.current.success)
-        Spacer(Modifier.height(6.dp))
-        OmniCopyRow("Decoded Content", result)
+        OmniCopyRow("Decoded Content", result, isMonospace = true)
       }
     }
   }
@@ -680,11 +695,11 @@ fun HashChecksumScreen() {
         }
       }
       if (algo.isLegacyWarning) {
-        Spacer(Modifier.height(6.dp))
-        Text(
-          "Warning: ${algo.title} is cryptographically broken for collision resistance. Use SHA-256 or SHA-512 for security.",
-          style = MaterialTheme.typography.bodySmall,
-          color = LocalSemanticColors.current.warning,
+        Spacer(Modifier.height(8.dp))
+        OmniBannerCard(
+          title = "Legacy Algorithm Notice",
+          message = "${algo.title} is cryptographically broken for collision resistance. Use SHA-256 or SHA-512 for security.",
+          kind = OmniBannerKind.WARNING,
         )
       }
     }
@@ -703,12 +718,12 @@ fun HashChecksumScreen() {
       }
       if (fileName != null) {
         Spacer(Modifier.height(4.dp))
-        Text("Hashing file: $fileName", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
+        Text("Hashing file: $fileName", style = OmniTextStyles.tabularBody(MaterialTheme.typography.bodySmall), color = MaterialTheme.colorScheme.primary)
       }
     }
 
     OmniCard {
-      OmniCopyRow("${algo.title} Digest", activeDigest)
+      OmniCopyRow("${algo.title} Digest", activeDigest, isMonospace = true)
       Spacer(Modifier.height(8.dp))
       OutlinedTextField(
         value = expectedHash,
@@ -716,14 +731,13 @@ fun HashChecksumScreen() {
         label = { Text("Verify Against Expected Checksum") },
         modifier = Modifier.fillMaxWidth(),
       )
-      if (verifyResult != null) {
-        Spacer(Modifier.height(6.dp))
-        Text(
-          text = if (verifyResult) "MATCH — Checksums are identical" else "MISMATCH — Digest does not match expected checksum",
-          fontWeight = FontWeight.Bold,
-          color = if (verifyResult) LocalSemanticColors.current.success else MaterialTheme.colorScheme.error,
-        )
-      }
+    }
+    if (verifyResult != null) {
+      OmniBannerCard(
+        title = if (verifyResult) "Checksum Match" else "Checksum Mismatch",
+        message = if (verifyResult) "Computed ${algo.title} digest matches the expected checksum." else "Digest does not match expected checksum.",
+        kind = if (verifyResult) OmniBannerKind.SUCCESS else OmniBannerKind.ERROR,
+      )
     }
   }
 }

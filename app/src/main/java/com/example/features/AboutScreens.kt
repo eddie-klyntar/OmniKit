@@ -116,14 +116,15 @@ fun AboutScreen(
   val cs = MaterialTheme.colorScheme
   val animIntensity = LocalAppearanceConfig.current.animationIntensity
 
-  val scaleAnim = remember { Animatable(if (animIntensity == AnimationIntensity.REDUCED) 1f else 0.92f) }
+  val instantOrReduced = animIntensity == AnimationIntensity.REDUCED || animIntensity == AnimationIntensity.MINIMAL
+  val scaleAnim = remember { Animatable(if (instantOrReduced) 1f else 0.94f) }
   var taglineIdx by remember { mutableIntStateOf(0) }
   var showPhilosophy by remember { mutableStateOf(true) }
   var showDepartments by remember { mutableStateOf(true) }
   var expandedDeptId by remember { mutableStateOf<String?>(null) }
 
-  LaunchedEffect(Unit) {
-    if (animIntensity != AnimationIntensity.REDUCED) {
+  LaunchedEffect(instantOrReduced) {
+    if (!instantOrReduced) {
       scaleAnim.animateTo(1f, spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessLow))
     }
     while (true) {
@@ -786,6 +787,7 @@ fun OnboardingScreen(
     )
   }
   val current = pages[step]
+  val stepIcons = remember { listOf(Icons.Default.Verified, Icons.Default.Explore, Icons.Default.Palette, Icons.Default.PrivacyTip) }
 
   Column(
     modifier = Modifier.fillMaxSize().padding(20.dp),
@@ -801,16 +803,20 @@ fun OnboardingScreen(
       ) {
         Box(
           modifier = Modifier
-            .size(76.dp)
-            .clip(RoundedCornerShape(22.dp))
+            .size(84.dp)
+            .clip(RoundedCornerShape(24.dp))
             .background(Color(0xFF1D1A4F)),
           contentAlignment = Alignment.Center,
         ) {
           Image(
             painter = painterResource(id = R.drawable.ic_launcher_art_clean),
             contentDescription = "OmniKit Icon",
-            modifier = Modifier.size(62.dp),
+            modifier = Modifier.size(64.dp),
           )
+        }
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+          Icon(stepIcons[step], contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
+          Text("Step ${step + 1} of ${pages.size}", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
         }
         Text(current.first, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
         Text(current.second, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary, textAlign = TextAlign.Center)

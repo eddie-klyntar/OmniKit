@@ -27,7 +27,9 @@ data class AppearanceConfig(
   val cornerOverrideDp: Float? = null,
   val animationIntensity: AnimationIntensity = AnimationIntensity.BALANCED,
   val hapticsEnabled: Boolean = true,
+  val hapticIntensity: HapticIntensity = HapticIntensity.MEDIUM,
   val soundFeedbackEnabled: Boolean = false,
+  val soundVolumePercent: Int = 40,
 )
 
 val LocalStyleTokens = staticCompositionLocalOf { InterfaceStyleRegistry.styles.first() }

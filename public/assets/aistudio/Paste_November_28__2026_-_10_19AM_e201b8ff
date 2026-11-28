@@ -1,0 +1,2117 @@
+# OMNIKIT
+# PREMIUM EXPERIENCE, MOTION, IDENTITY & INTERACTION OVERHAUL
+## Master Upgrade Specification — Version 2.1
+
+**Project:** OmniKit  
+**Platform:** Android  
+**Primary Language:** Kotlin  
+**UI Framework:** Jetpack Compose  
+**Design Foundation:** Material Design 3  
+**Project Status:** Existing functional prototype  
+**Upgrade Type:** Comprehensive UX, UI, motion, branding, interaction and visual overhaul.
+
+---
+
+# 1. YOUR ROLE AND MISSION
+
+Act as a senior Android application architect, creative director, product designer, UI/UX architect, motion designer, interaction designer, Kotlin engineer, Jetpack Compose specialist, accessibility engineer and quality assurance engineer.
+
+You are working on an EXISTING Android application called **OmniKit**.
+
+OmniKit is an extensive all-in-one utility application containing calculators, converters, text utilities, document processing, image editing, financial tools, random generators, colour utilities, sensors, hardware information, productivity tools, QR generation and many other everyday utilities.
+
+The first functional prototype already exists.
+
+Your assignment is to transform that prototype into an exceptionally polished, visually ambitious, fluid, sophisticated and genuinely enjoyable Android experience.
+
+**You are NOT being asked to rebuild the application from scratch.**
+
+You must inspect and improve the existing implementation while preserving its working functionality.
+
+The desired quality should resemble a carefully designed flagship Android application rather than a collection of generic utility screens.
+
+## Primary priorities
+
+Improve practically every aspect of the application:
+
+- Overall visual identity.
+- User experience.
+- Navigation.
+- Screen transitions.
+- Microinteractions.
+- Motion design.
+- Animations.
+- Haptic feedback.
+- Gesture interactions.
+- Typography.
+- Iconography.
+- Layout composition.
+- Information hierarchy.
+- Tool-specific interfaces.
+- Loading experiences.
+- Empty states.
+- Error states.
+- Success states.
+- Dashboard composition.
+- Customization.
+- Accessibility.
+- Responsiveness.
+- Settings.
+- About and credits.
+- Perceived performance.
+
+Do not restrict yourself to conservative visual design.
+
+The application is allowed to become considerably larger than the prototype if additional assets, animations, illustrations, fonts, visual effects and libraries materially improve its quality.
+
+**Prioritize visual quality, user experience and functionality over minimizing APK size.**
+
+However, increased application size must be justified by actual benefits.
+
+Do not add dependencies simply to inflate the project.
+
+Every major addition should improve usability, presentation, functionality or maintainability.
+
+---
+
+# 2. NON-NEGOTIABLE PROJECT RULES
+
+Before doing anything, understand these rules.
+
+### 2.1 Preserve working functionality
+
+The existing project is the foundation.
+
+Do not:
+
+- Remove existing tools.
+- Replace working screens with mockups.
+- Replace calculations with fabricated results.
+- Remove functionality to simplify redesign.
+- Break existing navigation.
+- Discard saved user preferences.
+- Destroy theme or style persistence.
+- Change mathematical formulas without identifying a verified bug.
+- Replace local processing with unnecessary external services.
+
+Visual improvement must not come at the expense of functionality.
+
+### 2.2 Do not perform superficial redesigns
+
+Changing colours, adding shadows and rounding every corner does not constitute a comprehensive redesign.
+
+Every major screen must receive thoughtful attention.
+
+Improve layouts, hierarchy, interaction, feedback, animation and visual identity.
+
+### 2.3 Maintain coherent architecture
+
+All the new visual features must integrate into the existing Kotlin and Jetpack Compose architecture.
+
+Do not create a collection of disconnected implementations.
+
+Reusable components, design tokens, animation specifications and shared interaction patterns must be established centrally.
+
+### 2.4 Do not fake completed work
+
+Never claim that a feature has been upgraded unless the implementation exists.
+
+Distinguish between:
+
+- Implemented.
+- Partially implemented.
+- Planned.
+- Unsupported.
+
+Test the application rather than relying on visual inspection of source code alone.
+
+### 2.5 Respect platform limitations
+
+Use actual Android APIs and supported functionality.
+
+Do not invent hardware capabilities or claim unsupported features are operational.
+
+---
+
+# 3. OFFICIAL BRANDING: OMNIKIT
+
+The application's official name is:
+
+**OmniKit**
+
+The previous PocketForge identity must be removed from all user-facing locations.
+
+Update:
+
+- Android application label.
+- Splash screen.
+- Onboarding.
+- Dashboard.
+- Settings.
+- About section.
+- Application metadata.
+- Documentation.
+- README.
+- Branding assets.
+- Release information.
+
+Do not unnecessarily rename the existing package or application ID. Preserve installation compatibility and existing user data unless a deliberate migration is necessary.
+
+## Brand messaging
+
+**Primary tagline:**
+
+Everything you need. All in one kit.
+
+Supporting messaging:
+
+- One app. Endless utilities.
+- Your everyday digital toolbox.
+- More tools. Less hassle.
+- A complete toolkit for everyday life.
+
+## Brand personality
+
+OmniKit should feel:
+
+- Modern.
+- Intelligent.
+- Versatile.
+- Technologically sophisticated.
+- Approachable.
+- Highly customizable.
+- Visually expressive.
+- Reliable.
+
+Create a cohesive visual identity around this personality.
+
+The logo, launcher icon, splash animation, typography and application surfaces should feel like parts of the same product.
+
+---
+
+# 4. FIRST TASK: AUDIT THE EXISTING PROJECT
+
+Before modifying the application, thoroughly inspect its source code.
+
+Understand:
+
+- Project structure.
+- Kotlin source files.
+- Compose screens.
+- Navigation.
+- ViewModels.
+- State management.
+- Data persistence.
+- Existing design system.
+- Existing 50 interface styles.
+- Existing colour themes.
+- Tool implementations.
+- Shared components.
+- Existing animations.
+- Gradle dependencies.
+- Build configuration.
+- Resource files.
+- Storage systems.
+- Existing tests.
+
+## 4.1 Baseline assessment
+
+Establish a working baseline.
+
+Verify:
+
+1. The project builds.
+2. The application launches.
+3. Navigation works.
+4. Existing utilities function.
+5. Existing preferences persist.
+6. Themes can be switched.
+7. Styles can be switched.
+8. File operations work.
+9. Background timers behave correctly.
+10. There are no known regressions.
+
+Document the current state before modifications.
+
+## 4.2 UI/UX audit
+
+Identify:
+
+- Generic or unfinished screens.
+- Inconsistent components.
+- Poor information hierarchy.
+- Abrupt transitions.
+- Missing feedback.
+- Poorly organized layouts.
+- Inconsistent padding.
+- Inconsistent typography.
+- Inadequate colour contrast.
+- Missing loading states.
+- Missing empty states.
+- Missing error states.
+- Awkward touch interactions.
+- Unnecessary screen complexity.
+- Poor adaptation to larger screens.
+- Components that do not behave correctly across different themes and styles.
+
+For each identified issue, determine an appropriate improvement.
+
+Do not immediately rewrite the entire application without understanding its architecture.
+
+---
+
+# 5. ESTABLISH A COMPLETE DESIGN SYSTEM
+
+Create a proper reusable design system.
+
+It must provide the foundation for every screen and component.
+
+## 5.1 Design tokens
+
+Implement centrally managed tokens for:
+
+**Spacing**
+- Compact.
+- Small.
+- Medium.
+- Large.
+- Extra large.
+- Section spacing.
+- Screen margins.
+
+**Shapes**
+- Slightly rounded.
+- Rounded.
+- Extra rounded.
+- Circular.
+- Custom geometric shapes.
+
+**Elevation**
+- Flat surfaces.
+- Subtle elevation.
+- Medium elevation.
+- Floating surfaces.
+
+**Typography**
+- Display.
+- Heading.
+- Subheading.
+- Body.
+- Label.
+- Caption.
+- Numerical.
+- Monospaced.
+
+**Motion**
+- Fast.
+- Normal.
+- Deliberate.
+- Spring.
+- Expressive.
+- Reduced.
+
+**Colour**
+- Background.
+- Surface.
+- Primary.
+- Secondary.
+- Tertiary.
+- Outline.
+- Error.
+- Success.
+- Warning.
+- Information.
+- Selection.
+
+All these should adapt correctly to the selected interface style and colour theme.
+
+## 5.2 Component library
+
+Build or improve reusable implementations of:
+
+- Buttons.
+- Icon buttons.
+- Cards.
+- Input fields.
+- Search fields.
+- Sliders.
+- Switches.
+- Checkboxes.
+- Radio buttons.
+- Segmented controls.
+- Tabs.
+- Dropdowns.
+- Toolbars.
+- Navigation items.
+- Dialogs.
+- Bottom sheets.
+- Progress indicators.
+- Charts.
+- Tool headers.
+- Empty states.
+- Loading states.
+- Notification surfaces.
+- Confirmation surfaces.
+
+Use shared components without forcing every tool to have an identical layout.
+
+---
+
+# 6. OVERALL VISUAL DIRECTION
+
+OmniKit should be visually ambitious.
+
+Use:
+
+- Refined typography.
+- Thoughtful whitespace.
+- Rich but controlled surface treatments.
+- Layered visual elements.
+- Attractive composition.
+- Beautiful numerical displays.
+- Carefully designed cards.
+- Contextual illustrations.
+- Smooth visual transitions.
+- Strong visual hierarchy.
+- Tool-specific layouts.
+- Consistent interaction patterns.
+
+Avoid making every screen look like the same dashboard template.
+
+An image editor should resemble a creative workspace.
+
+A calculator should resemble an excellent calculator.
+
+A financial tool should communicate information like a financial application.
+
+A compass should have a recognizable directional interface.
+
+A gradient generator should feel like a small creative design studio.
+
+The overall design system must provide consistency while respecting the character of individual tools.
+
+---
+
+# 7. COMPREHENSIVE MOTION DESIGN SYSTEM
+
+This is one of the highest-priority parts of the upgrade.
+
+Build a centralized motion system rather than implementing unrelated animation values throughout the codebase.
+
+## 7.1 Animation foundation
+
+Define reusable:
+
+- Duration presets.
+- Easing curves.
+- Spring configurations.
+- Entry transitions.
+- Exit transitions.
+- Shared-element transitions.
+- Gesture transitions.
+- Expansion transitions.
+- Numerical animations.
+- Loading animations.
+- Feedback animations.
+- Ambient animations.
+
+Create appropriate animation presets.
+
+For example:
+
+| Motion category | Intended usage |
+|---|---|
+| Quick | Button and icon feedback |
+| Standard | Cards, toggles and component changes |
+| Expressive | Screen transitions and major interactions |
+| Spring | Interactive controls and draggable objects |
+| Slow | Large visual transformations |
+| Ambient | Optional decorative movement |
+| Reduced | Accessibility-friendly transitions |
+
+Choose actual durations and curves based on testing, not arbitrary decoration.
+
+## 7.2 Microinteractions
+
+Important controls must respond visually to interaction.
+
+**Buttons**
+- Subtle press-scale animation.
+- Smooth release.
+- Ripple or equivalent feedback.
+- Animated icon states where appropriate.
+- Distinct disabled appearance.
+
+**Cards**
+- Press feedback.
+- Smooth elevation changes.
+- Expansion animations.
+- Appropriate entrance transitions.
+
+**Switches**
+- Smooth thumb movement.
+- Animated track colour.
+
+**Checkboxes**
+- Animated checkmarks.
+- Smooth selection changes.
+
+**Radio buttons**
+- Animated selection indicator.
+
+**Segmented controls**
+- Smooth moving selection background.
+
+**Input fields**
+- Animated focus state.
+- Focus border transition.
+- Helpful validation animations.
+- Smooth error presentation.
+- Proper cursor and selection behaviour.
+
+**Copy actions**
+- Copy icon transitions to a confirmation icon.
+- Brief success animation.
+- Optional haptic feedback.
+- Automatic return to normal state.
+
+**Favourite controls**
+- Animated favourite/unfavourite states.
+
+**Reset actions**
+- Appropriate confirmation and reset feedback.
+
+Do not use exaggerated bouncing effects everywhere.
+
+Interaction should feel deliberate rather than childish.
+
+---
+
+# 8. NAVIGATION AND SCREEN TRANSITIONS
+
+Make navigation fluid and visually continuous.
+
+Implement appropriate combinations of:
+
+- Fade.
+- Slide.
+- Scale.
+- Shared-element transitions.
+- Container transforms.
+- Expand/collapse transitions.
+- Gesture-driven transitions.
+
+## 8.1 Dashboard-to-tool transitions
+
+When opening a tool:
+
+1. Preserve the source dashboard state.
+2. Animate the selected card where appropriate.
+3. Transition its icon or visual identity into the destination.
+4. Introduce the tool interface with a coherent entrance.
+5. Avoid unnecessary delays.
+
+When returning:
+
+- Use a coherent reverse transition.
+- Preserve dashboard scroll position.
+- Restore relevant search state.
+- Preserve the user's navigation context.
+
+## 8.2 Navigation components
+
+If bottom navigation is used:
+
+- Animate selected indicators.
+- Provide appropriate icon states.
+- Preserve selected destinations.
+- Maintain clear active-state feedback.
+
+Use navigation rails or other adaptive navigation patterns on suitable larger screens.
+
+## 8.3 Search
+
+Implement:
+
+- Animated search expansion.
+- Smooth focus handling.
+- Instant filtering.
+- Search suggestions.
+- Recently searched tools.
+- Highlighted matching content.
+- Animated result appearance.
+- Smooth clearing.
+- Attractive empty results.
+
+Search must remain responsive with the entire utility catalogue.
+
+## 8.4 Dialogs and bottom sheets
+
+Implement attractive, consistent presentation and dismissal transitions.
+
+Support:
+
+- Slide-up.
+- Fade.
+- Scale.
+- Drag handles.
+- Background scrims.
+- Predictable dismissal.
+- Keyboard-aware layouts.
+- System back navigation.
+
+Use appropriately sized dialogs.
+
+---
+
+# 9. COMPLETE HOME DASHBOARD REDESIGN
+
+The dashboard is the first impression of OmniKit.
+
+Make it exceptionally polished.
+
+Include:
+
+- OmniKit identity.
+- Search.
+- Favourites.
+- Recently used tools.
+- Popular utilities.
+- Custom shortcuts.
+- Categories.
+- Optional featured utilities.
+- User-customizable sections.
+
+Use suitable layouts:
+
+- Bento grids.
+- Adaptive grids.
+- Horizontal carousels.
+- Shortcut collections.
+- Expandable categories.
+- Different card sizes.
+
+Do not combine every layout indiscriminately.
+
+Compose an attractive and balanced dashboard.
+
+## 9.1 Dashboard customization
+
+Allow users to:
+
+- Rearrange cards.
+- Hide cards.
+- Add shortcuts.
+- Change card density.
+- Choose grid layouts.
+- Change section ordering.
+- Restore the default dashboard.
+
+Support drag-and-drop where appropriate.
+
+Persist custom layouts.
+
+## 9.2 Dashboard animation
+
+Implement:
+
+- Staggered entrances.
+- Smooth card transitions.
+- Animated favourite actions.
+- Animated category expansion.
+- Smooth reordering.
+- Search-driven layout transitions.
+- Skeleton states where useful.
+
+Keep animations responsive even with a large tool catalogue.
+
+---
+
+# 10. TOOL-SPECIFIC UI AND UX OVERHAUL
+
+Every existing tool must be inspected and improved.
+
+Do not simply animate the existing screen without evaluating whether the screen itself is well designed.
+
+## 10.1 Calculators and financial tools
+
+Improve:
+
+- Expression display.
+- Result presentation.
+- Operator highlighting.
+- Numerical formatting.
+- Calculation history.
+- Scientific mode.
+- Animated results.
+- Button feedback.
+
+For financial tools, introduce useful visual communication:
+
+- Principal versus interest.
+- Donut charts.
+- Progress rings.
+- Savings progress.
+- Amortization schedules.
+- Comparison charts.
+
+Make important values immediately understandable.
+
+## 10.2 Converters
+
+Implement:
+
+- Clear source/destination sections.
+- Smooth unit selection.
+- Animated swap control.
+- Live result updates.
+- Recently used units.
+- Favourite conversions.
+- Conversion history.
+
+Maintain clear distinctions between live, cached and manually entered currency rates.
+
+Never disguise stale exchange rates using animation.
+
+## 10.3 Text utilities
+
+Improve:
+
+- Editor surfaces.
+- Formatting toolbar.
+- Selection interactions.
+- Live statistics.
+- Result previews.
+- Copy feedback.
+- Undo/redo where appropriate.
+- Expandable options.
+
+The text editor must remain practical and comfortable.
+
+## 10.4 Document utilities
+
+Improve:
+
+- File selection.
+- File information presentation.
+- Document comparison.
+- Processing progress.
+- Result lists.
+- File previews.
+- Error handling.
+- Export confirmation.
+
+Large-file processing must not freeze the interface.
+
+## 10.5 Image utilities
+
+Create a proper visual editing workspace.
+
+Include:
+
+- Large image previews.
+- Smooth image import.
+- Zoom.
+- Pan.
+- Before/after comparison.
+- Interactive sliders.
+- Crop handles.
+- Dimension controls.
+- Animated adjustments.
+- Processing indicators.
+- Export options.
+
+Prioritize precise editing.
+
+Decorative animations must never interfere with image manipulation.
+
+## 10.6 Colour and gradient utilities
+
+These deserve some of the application's best visual experiences.
+
+Implement:
+
+- Interactive colour wheels.
+- Smooth colour transitions.
+- Animated palette generation.
+- Draggable gradient stops.
+- Live gradient previews.
+- Live CSS preview.
+- Palette locking.
+- Animated colour value updates.
+- Attractive palette cards.
+
+Avoid flashes or distracting colour changes.
+
+## 10.7 Random generators
+
+**Dice**
+
+- Individual dice animations.
+- Rotation or tumbling.
+- Clear result reveal.
+- Multiple-dice presentation.
+- Historical results.
+
+**Coin**
+
+- Smooth flipping.
+- Appropriate movement.
+- Clear landing state.
+- Results history.
+
+**Random number generator**
+
+- Smooth result appearance.
+- Configurable animation intensity.
+
+**Password generator**
+
+- Optional character reveal animation.
+- Copy feedback.
+- Show/hide functionality.
+- Privacy-conscious presentation.
+
+Never allow animation to influence actual random calculations.
+
+Never visually disguise biased random modes as fair results.
+
+## 10.8 Timers and productivity tools
+
+**Countdown timer**
+- Circular progress.
+- Animated countdown.
+- Clear pause/resume.
+- Completion feedback.
+
+**Stopwatch**
+- Smooth numerical display.
+- Animated lap insertion.
+- Attractive lap history.
+
+**Pomodoro**
+- Work/break transitions.
+- Session progress.
+- Distinct session presentation.
+- Completion feedback.
+
+**HIIT**
+- Large readable countdown.
+- Strong interval transitions.
+- Upcoming interval indicators.
+- Optional visual pulses.
+- Haptics and sound.
+
+The timer engine must use reliable time sources and correct lifecycle management.
+
+Animation frames must never be used as the authoritative timer.
+
+## 10.9 Compass and sensors
+
+**Compass**
+- Smooth directional dial.
+- Responsive needle.
+- Numerical heading.
+- Clear cardinal directions.
+
+**Bubble level**
+- Fluid bubble movement.
+- Responsive tilt visualization.
+- Calibration feedback.
+
+**Sound level detector**
+- Smooth level indicator.
+- Waveform where useful.
+- Numerical readings.
+- Historical graph.
+
+Sensor processing must remain accurate and responsive.
+
+Do not add excessive filtering that causes noticeable lag.
+
+---
+
+# 11. RICH VISUALIZATIONS
+
+Use visual presentation to make numerical and technical information easier to understand.
+
+Consider:
+
+- Donut charts.
+- Bar charts.
+- Progress rings.
+- Area graphs.
+- Animated numbers.
+- Timelines.
+- Comparison charts.
+- Colour visualizations.
+- Interactive diagrams.
+
+Examples:
+
+**EMI:** Visual breakdown of principal and interest.
+
+**Savings:** Animated progress toward the target.
+
+**Percentage:** Visual representation of the calculated percentage.
+
+**Date difference:** Clear breakdown of years, months and days.
+
+**Colour palette:** Visually composed palette.
+
+**Document comparison:** Side-by-side details and similarity indication.
+
+Do not add charts to every screen.
+
+Only use visualizations that genuinely improve comprehension.
+
+---
+
+# 12. EMPTY STATES, LOADING STATES AND ERROR EXPERIENCES
+
+Every tool must feel complete even before a user enters information.
+
+Design individual states for:
+
+- Empty favourites.
+- Empty history.
+- No selected image.
+- No document selected.
+- No search results.
+- No saved palettes.
+- No previous calculations.
+- Unsupported hardware.
+- Missing sensors.
+- Permission denial.
+- Network unavailability.
+- File processing failures.
+
+Use:
+
+- Contextual illustrations.
+- Clear explanatory text.
+- Appropriate actions.
+- Progress indicators.
+- Skeleton interfaces where useful.
+- Useful retry actions.
+- Cancellation where safe.
+
+For large documents and images, show actual progress when available.
+
+Do not fabricate progress percentages.
+
+For offline currency conversion, show the rate's last updated time.
+
+Do not use one generic error dialog for every problem.
+
+---
+
+# 13. ANIMATION TECHNOLOGIES
+
+Prefer native Jetpack Compose animation APIs.
+
+Consider:
+
+- AnimatedVisibility.
+- AnimatedContent.
+- animate*AsState.
+- updateTransition.
+- Animatable.
+- Spring animations.
+- Canvas drawing.
+- Gesture animations.
+- Shared transition APIs supported by the project's Compose version.
+- AnimatedVectorDrawable.
+
+For more advanced visual assets, evaluate:
+
+- Lottie.
+- Rive.
+- Custom vector animation.
+- Optimized custom Canvas implementations.
+
+Select dependencies based on genuine requirements, maintenance and licensing.
+
+Do not install all available animation libraries unnecessarily.
+
+Create reusable animation components that integrate with the existing design system.
+
+---
+
+# 14. UPGRADE ALL FIFTY EXISTING INTERFACE STYLES
+
+OmniKit's 50 interface styles are a major product feature.
+
+All existing styles must receive individual attention.
+
+Do not simply change colour, corner radius or shadow values.
+
+Each style must maintain a recognizable visual identity.
+
+Examples:
+
+### Liquid Glass
+- Layered translucent surfaces.
+- Soft highlights.
+- Refined depth.
+- Subtle reflections.
+- Carefully managed blur.
+
+### Glassmorphism
+- Frosted surfaces.
+- Translucent borders.
+- Background blur.
+- Layered cards.
+
+### Neo-Brutalism
+- Strong outlines.
+- Pronounced shadows.
+- Bold buttons.
+- Playful but controlled interactions.
+
+### Swiss Minimalism
+- Precise alignment.
+- Restrained transitions.
+- Typography-led hierarchy.
+- Clean layouts.
+
+### Retro Terminal
+- Monospaced typography.
+- Terminal-style indicators.
+- Restrained animations.
+- Technical visual language.
+
+### Cyberpunk
+- Neon accents.
+- Glowing states.
+- Futuristic transitions.
+- Controlled visual effects.
+
+### Skeuomorphism
+- Tactile presentation.
+- Physical-inspired movement.
+- Dimensional components.
+
+### Neumorphism
+- Soft inset and raised surfaces.
+- Subtle transitions.
+- Proper surface contrast.
+
+### Bento Grid
+- Animated tiles.
+- Smooth expansion.
+- Reordering.
+- Adaptive layout transitions.
+
+### Material You
+- Expressive components.
+- Tonal surfaces.
+- Adaptive layouts.
+- Natural motion.
+
+Apply the same level of refinement to all remaining existing styles.
+
+The application must not reduce its style catalogue to a handful of redesigned favourites.
+
+## 14.1 Style-specific motion
+
+Motion should suit each style.
+
+For example:
+
+- Swiss Minimalism should use controlled, restrained motion.
+- Arcade Neon may use more energetic transitions.
+- Liquid Glass may use gentle fluid movement.
+- Retro Terminal may use terminal-inspired reveals.
+- Material You should use expressive but coherent motion.
+
+Do not make every style behave identically.
+
+---
+
+# 15. INDEPENDENT THEME AND STYLE CUSTOMIZATION
+
+Maintain strict separation between interface styles and colour themes.
+
+**Interface style controls:**
+- Layout presentation.
+- Shape language.
+- Surface treatment.
+- Borders.
+- Shadows.
+- Component design.
+- Typography personality.
+- Animation personality.
+- Navigation appearance.
+- Visual hierarchy.
+
+**Colour theme controls:**
+- Background colours.
+- Primary colours.
+- Secondary colours.
+- Tertiary colours.
+- Surface colours.
+- Text colours.
+- Outlines.
+- Accents.
+- Error and success states.
+- Charts.
+- Selection colours.
+
+These must remain independently configurable.
+
+Examples of valid combinations:
+
+- Liquid Glass + OLED Black.
+- Material You + Lavender.
+- Neo-Brutalism + Pastel.
+- Retro Terminal + Emerald.
+- Swiss Minimalism + Arctic Blue.
+
+Do not create separate hardcoded application screens for different combinations.
+
+Use a flexible design-token system.
+
+## 15.1 Appearance playground
+
+Create an interactive appearance customization experience.
+
+Users should be able to:
+
+- Preview a style.
+- Preview a colour theme.
+- Combine styles and themes.
+- See live component examples.
+- Preview navigation.
+- Preview buttons and inputs.
+- Preview charts.
+- Preview actual tool layouts.
+- Apply changes.
+- Restore defaults.
+
+Theme and style changes must persist after restarting the application.
+
+---
+
+# 16. HAPTIC FEEDBACK AND SOUND DESIGN
+
+Implement thoughtful Android haptic feedback.
+
+Support:
+
+- Button presses.
+- Selection.
+- Toggle changes.
+- Successful copying.
+- Timer completion.
+- Dice rolls.
+- Coin flips.
+- Important interactions.
+
+Do not vibrate for every minor event.
+
+Provide configurable:
+
+- Haptics on/off.
+- Haptic intensity where supported.
+- Sound effects on/off.
+- Sound volume.
+- Per-tool sound preferences.
+
+Sound effects must be brief and appropriate.
+
+No unexpected loud audio.
+
+Provide an entirely silent interaction mode.
+
+---
+
+# 17. GESTURE INTERACTIONS
+
+Introduce useful gesture interactions.
+
+Examples:
+
+- Drag to rearrange dashboard cards.
+- Swipe between compatible sections.
+- Pinch to zoom images.
+- Pan image previews.
+- Drag crop handles.
+- Drag gradient stops.
+- Pull down to dismiss suitable sheets.
+- Long-press contextual actions.
+- Swipe to dismiss selected items.
+
+Provide visual hints.
+
+Every important action must also have an understandable conventional control.
+
+Avoid gesture conflicts with Android system navigation.
+
+---
+
+# 18. TYPOGRAPHY AND ICONOGRAPHY
+
+Review and improve the complete typography system.
+
+Establish consistent hierarchy for:
+
+- Large display text.
+- Screen titles.
+- Section titles.
+- Tool names.
+- Input labels.
+- Body text.
+- Captions.
+- Numerical displays.
+- Monospaced content.
+
+Support Android font scaling.
+
+Use tabular numbers where useful, particularly in:
+
+- Calculators.
+- Timers.
+- Stopwatches.
+- Financial results.
+- Measurement utilities.
+
+Choose a consistent icon system.
+
+Do not mix unrelated icon styles.
+
+Use animated icon states where appropriate.
+
+Maintain legibility across all themes.
+
+---
+
+# 19. RESPONSIVE DESIGN
+
+Support:
+
+- Compact phones.
+- Large phones.
+- Foldable devices.
+- Tablets.
+- Different screen densities.
+- Landscape layouts where appropriate.
+- Large system font sizes.
+
+Use adaptive layouts.
+
+Examples:
+
+- Multi-column calculator interfaces.
+- Side-by-side image comparisons.
+- Expanded document interfaces.
+- Navigation rails.
+- Multi-panel colour workspaces.
+
+Do not simply stretch phone layouts across tablets.
+
+Ensure essential actions remain accessible.
+
+---
+
+# 20. ACCESSIBILITY AND REDUCED MOTION
+
+Implement:
+
+- Screen-reader support.
+- Content descriptions.
+- Sufficient colour contrast.
+- Scalable typography.
+- Accessible touch targets.
+- Keyboard navigation.
+- Clear focus indicators.
+- Predictable navigation.
+- Reduced-motion support.
+
+Respect Android's system-level motion preferences where practical.
+
+Provide four motion modes:
+
+1. Full Motion.
+2. Balanced Motion.
+3. Reduced Motion.
+4. Minimal Motion.
+
+Full Motion can use the complete animation system.
+
+Balanced Motion should prioritize useful transitions and microinteractions.
+
+Reduced Motion should eliminate unnecessary movement and simplify larger transitions.
+
+Minimal Motion should prioritize immediate state changes and essential feedback only.
+
+Never make an essential action dependent on animation.
+
+The application must remain fully functional in every mode.
+
+---
+
+# 21. EXPANDED SETTINGS AND PERSONALIZATION
+
+Create a polished settings experience.
+
+### Appearance
+- Interface style.
+- Colour theme.
+- Light/dark/system mode.
+- Dynamic colour.
+- Typography.
+- Font size.
+- Interface density.
+- Corner appearance.
+
+### Motion and interaction
+- Motion preset.
+- Haptics.
+- Sound.
+- Reduced motion.
+- Gesture preferences.
+
+### Dashboard
+- Layout.
+- Cards.
+- Categories.
+- Tool shortcuts.
+- Recently used tools.
+
+### Privacy
+- Local data.
+- Clear history.
+- Permission information.
+- Network preferences.
+- Currency update preferences.
+
+### General
+- Language.
+- Number formatting.
+- Default units.
+- Default currency.
+- Date format.
+- Time format.
+- About.
+- Credits.
+- Licences.
+
+Persist all settings.
+
+Keep the settings interface consistent with the selected design style and theme.
+
+---
+
+# 22. ADDITIONAL PREMIUM FEATURES
+
+You are encouraged to improve the application beyond its existing prototype where there is a clear user-experience benefit.
+
+## 22.1 Onboarding
+
+Create a polished first-launch experience.
+
+Introduce:
+
+- OmniKit's purpose.
+- Main tool categories.
+- Customization.
+- Offline-first philosophy.
+- Important features.
+
+Allow users to skip onboarding.
+
+Do not make it compulsory for accessing the application.
+
+## 22.2 Splash screen
+
+Create a polished OmniKit brand introduction.
+
+Use a short and refined animation.
+
+Do not deliberately delay application startup.
+
+## 22.3 Launcher icon
+
+Improve the OmniKit icon.
+
+Use a recognizable, distinctive visual identity.
+
+Support Android adaptive icons.
+
+## 22.4 Illustrations
+
+Create original illustrations for:
+
+- Empty states.
+- Categories.
+- Onboarding.
+- Successful operations.
+- Unsupported hardware.
+- Feature explanations.
+
+Use scalable vector graphics where appropriate.
+
+## 22.5 Contextual hints
+
+Show helpful hints when users encounter unfamiliar tools.
+
+Allow users to dismiss them permanently.
+
+## 22.6 Android integrations
+
+Where practical, introduce:
+
+- Home-screen widgets.
+- Timer shortcuts.
+- Favourite tool shortcuts.
+- App shortcuts.
+- Quick Settings tiles for appropriate utilities.
+
+Do not introduce unnecessary platform integrations.
+
+---
+
+# 23. TECHNICAL ENGINEERING REQUIREMENTS
+
+The application is native Android software.
+
+Continue using:
+
+- Kotlin.
+- Jetpack Compose.
+- Material Design 3.
+- AndroidX.
+- Existing application architecture.
+
+Use the current project's established architecture unless an improvement is necessary.
+
+Implement lifecycle-aware state handling.
+
+Use Coroutines and Flow appropriately.
+
+Keep business logic separate from UI composition.
+
+Avoid massive composable functions.
+
+Use reusable components.
+
+Ensure correct state restoration.
+
+Avoid unnecessary recompositions.
+
+Avoid expensive object creation during frequent recomposition.
+
+Use lazy layouts for large collections.
+
+Perform image and document processing on background dispatchers.
+
+Cancel obsolete operations.
+
+Release sensor, camera, microphone and audio resources appropriately.
+
+Avoid permanent background animations.
+
+Use WorkManager only for work that genuinely needs deferred execution.
+
+---
+
+# 24. PERFORMANCE AND VISUAL QUALITY
+
+The application is permitted to become larger.
+
+However, it must remain well engineered.
+
+Targets:
+
+- Smooth 60 FPS as a baseline.
+- Higher refresh rates where supported.
+- Responsive touch feedback.
+- Fast navigation.
+- Controlled memory consumption.
+- Efficient image rendering.
+- Efficient animation state.
+- No unnecessary background work.
+
+Avoid:
+
+- Expensive infinite animations off-screen.
+- Excessive blur.
+- Unnecessary nested graphics.
+- Full-screen redraws for tiny changes.
+- Blocking the main thread.
+- Recreating expensive objects continuously.
+- Animating large amounts of text individually.
+- Running unnecessary effects on invisible screens.
+
+Profile the application.
+
+Investigate rendering bottlenecks.
+
+Do not simply remove animations when performance problems occur. Fix the underlying implementation where possible.
+
+The objective is a visually rich application that remains responsive.
+
+---
+
+# 25. OMNIKIT ABOUT SECTION — EXPANDED PROJECT INFORMATION CENTRE
+
+Create a substantial and visually exceptional About section.
+
+Do not reduce this to a basic version-number screen.
+
+The About section should resemble a mature software product's project information centre.
+
+Include dedicated subsections, attractive cards, expandable contributor profiles, organized departments and polished visual presentation.
+
+## 25.1 OmniKit introduction
+
+Display:
+
+**OmniKit**
+
+Everything you need. All in one kit.
+
+Description:
+
+OmniKit is an extensive collection of everyday calculators, converters, generators, creative utilities, productivity tools, document utilities and device-related tools, designed to bring practical functionality together in one customizable Android experience.
+
+Display actual application information:
+
+- Version.
+- Build number.
+- Release channel.
+- Android compatibility.
+- Installed application information.
+
+Do not fabricate version history or compatibility details.
+
+## 25.2 Project creator
+
+Give the original creator a prominent dedicated profile.
+
+**Project Creator & Product Direction**
+
+Name: **cuntfucker**
+
+Responsibilities:
+
+- Original product concept.
+- Product direction.
+- Feature planning.
+- Utility catalogue planning.
+- Product requirements.
+- Customization philosophy.
+- Overall application vision.
+
+The creator must remain clearly distinguishable from AI assistance and project personas.
+
+## 25.3 Project team directory
+
+Create a professional contributor-style directory with realistic Anglo-European and Indian-origin names.
+
+Use the following approved roster.
+
+These are fictional internal project personas representing different project disciplines. Do not falsely claim that these individuals are actual employees, independent contractors or verified contributors.
+
+### Product and Leadership
+
+1. **Adrian Mitchell** — Product Architecture and Technical Direction.
+2. **Mira Sen** — Product Strategy and Experience Planning.
+3. **Rohan Malhotra** — Application Systems Design.
+
+### Android Engineering
+
+4. **Arjun Mehta** — Senior Android Engineering.
+5. **Ishita Kapoor** — Kotlin and Jetpack Compose Development.
+6. **Daniel Foster** — Application Architecture and Navigation.
+7. **Karan Sharma** — Performance and Platform Integration.
+8. **Elena Petrov** — Storage and Data Architecture.
+
+### UI/UX and Visual Design
+
+9. **Sofia Laurent** — Creative Direction.
+10. **Aanya Verma** — UI/UX Design.
+11. **Marcus Reed** — Interaction and Motion Design.
+12. **Nisha Rao** — Design Systems and Accessibility.
+13. **Oliver Bennett** — Visual Identity and Iconography.
+
+### Utilities and Feature Development
+
+14. **Vikram Khanna** — Calculator and Financial Utilities.
+15. **Meera Iyer** — Text Processing and Document Utilities.
+16. **Lucas Ferreira** — Image Processing and Media Tools.
+17. **Chloe Martin** — Encoding and Security Utilities.
+18. **Ethan Brooks** — Sensors and Hardware Integration.
+19. **Dev Patel** — Random Generators and Productivity Tools.
+
+### Quality Assurance and Research
+
+20. **Ananya Desai** — Quality Assurance.
+21. **Noah Williams** — Automated Testing.
+22. **Priya Nair** — Accessibility Testing.
+23. **Samuel Clarke** — Reliability and Performance Testing.
+
+### Documentation and Community
+
+24. **Riya Chatterjee** — Technical Documentation.
+25. **Thomas Walker** — Developer Documentation and Release Notes.
+
+Use these names as the approved fictional roster. Do not add alternative contributors or fabricate external professional histories.
+
+Each profile should contain:
+
+- Name.
+- Department.
+- Role.
+- Short professional description.
+- Responsibilities.
+- Initials-based avatar or tasteful abstract icon.
+
+Do not generate fabricated photographs.
+
+### Presentation
+
+Create department groupings and profile cards.
+
+Consider:
+
+- Expandable profiles.
+- Department filtering.
+- Animated card transitions.
+- Initials avatars.
+- Role badges.
+- A professional organizational layout.
+
+Do not turn the About section into a social network.
+
+Include a subtle disclosure that these are illustrative fictional project personas rather than actual individual contributors.
+
+## 25.4 AI Assistance and Acknowledgements
+
+Create a dedicated AI Assistance section.
+
+Include:
+
+**ChatGPT — OpenAI**
+
+Acknowledged for assistance with ideation, product planning, feature requirements, architecture discussions and development assistance.
+
+**Gemini 4 Hydrogen — Google**
+
+Acknowledged for assistance with ideation and application development.
+
+Clarify that these tools provided AI assistance rather than claiming that they independently authored the complete application.
+
+The original product concept and direction belong to the project creator.
+
+## 25.5 Technology Behind OmniKit
+
+Create a detailed technology overview.
+
+Organize actual project technologies into:
+
+**Core Development**
+- Kotlin.
+- Android SDK.
+- Jetpack Compose.
+- Material Design 3.
+
+**Architecture and State**
+- AndroidX.
+- Kotlin Coroutines.
+- Kotlin Flow.
+- ViewModel.
+- Navigation Compose.
+
+**Storage and Data**
+- DataStore.
+- Room where applicable.
+- Android Storage Access Framework.
+
+**Visual Experience**
+- Compose Animation APIs.
+- Custom Canvas graphics.
+- Actual animation libraries used.
+
+**Platform Integration**
+- Android sensors.
+- Camera and media APIs.
+- Notifications.
+- Background processing.
+
+Read the actual Gradle dependencies and versions.
+
+Only list dependencies that are genuinely implemented.
+
+Do not list technologies that are merely planned.
+
+## 25.6 Functional departments
+
+Create a visual overview of the application's departments.
+
+Include:
+
+- Calculations and Mathematics.
+- Conversion and Measurement.
+- Financial Utilities.
+- Text and Language Processing.
+- Document Management.
+- Image Studio.
+- Colour and Design Studio.
+- Random Generation.
+- Productivity and Time Management.
+- Sensors and Hardware.
+- Encoding and Security.
+- QR and Barcode Utilities.
+
+Display the actual number of implemented tools within each department.
+
+Generate the counts dynamically from the application tool registry where possible.
+
+Never invent tool counts.
+
+## 25.7 What We Believe
+
+Include a dedicated philosophy section.
+
+- Utility should be accessible.
+- Everyday tools should be easy to use.
+- Privacy should be respected.
+- Offline functionality should be prioritized.
+- Customization should be meaningful.
+- Accessibility belongs in good design.
+- Calculations should be accurate.
+- Complexity should not make simple tasks difficult.
+
+## 25.8 Version history and changelog
+
+Display actual:
+
+- Version.
+- Build number.
+- Release date.
+- Changes.
+- New features.
+- Improvements.
+- Fixes.
+- Known limitations.
+
+Use actual repository or release information.
+
+Never invent historic releases, dates or accomplishments.
+
+Make the changelog easy to extend for future releases.
+
+## 25.9 Privacy and permissions
+
+Include dedicated information about:
+
+- Permissions.
+- Local processing.
+- Storage.
+- Network usage.
+- Currency-rate updates.
+- Data handling.
+- Privacy policy.
+
+All claims must reflect actual application behaviour.
+
+Do not claim complete offline operation if a feature relies on external services.
+
+## 25.10 Open-source licences
+
+Create an organized third-party acknowledgements page.
+
+For every actual dependency, display:
+
+- Name.
+- Version.
+- Licence.
+- Project homepage where available.
+- Attribution requirements.
+
+Make applicable licence information accessible.
+
+## 25.11 About page visual quality
+
+The About section must receive the same design attention as the application dashboard and individual tools.
+
+Include:
+
+- OmniKit branding.
+- Beautiful introduction.
+- Contributor departments.
+- Expandable profiles.
+- Technology cards.
+- AI acknowledgements.
+- Project philosophy.
+- Version history.
+- Licensing.
+- Privacy information.
+- Smooth scrolling.
+- Refined animations.
+- Responsive layouts.
+
+Support all existing interface styles and colour themes.
+
+Avoid a static wall of text.
+
+---
+
+# 26. BRANDING CONSISTENCY
+
+Check every visible project-name occurrence.
+
+OmniKit must be used consistently in:
+
+- Launcher label.
+- Splash screen.
+- Onboarding.
+- Dashboard.
+- Settings.
+- About.
+- Credits.
+- Documentation.
+- README.
+- Release descriptions.
+
+Create or refine the following brand assets:
+
+- Launcher icon.
+- Adaptive icon.
+- Logo.
+- Splash artwork.
+- Optional wordmark.
+- Appropriate in-app graphics.
+
+Do not change internal package identifiers unnecessarily.
+
+---
+
+# 27. IMPLEMENTATION WORKFLOW
+
+This is a large project. Work in controlled, verifiable stages.
+
+Do not produce one enormous untested source-code replacement.
+
+## PHASE 1 — Audit and Baseline
+
+- Inspect the entire project.
+- Understand the architecture.
+- Establish a successful build baseline.
+- Inventory every major screen.
+- Inventory styles and themes.
+- Identify existing functionality.
+- Document known issues.
+
+## PHASE 2 — Brand and Design Foundation
+
+- Rename user-facing branding to OmniKit.
+- Refine brand assets.
+- Establish design tokens.
+- Establish typography.
+- Establish spacing.
+- Establish shapes.
+- Establish motion tokens.
+- Build shared visual components.
+
+Verify that the existing functionality still builds.
+
+## PHASE 3 — Application Shell
+
+Overhaul:
+
+- Splash.
+- Onboarding.
+- Dashboard.
+- Search.
+- Navigation.
+- Settings.
+- Dialogs.
+- Bottom sheets.
+
+Implement major transitions.
+
+## PHASE 4 — Shared Components
+
+Upgrade all shared components.
+
+Verify their behaviour across themes, styles and motion settings.
+
+## PHASE 5 — Individual Tool Experiences
+
+Work through all existing categories:
+
+1. Calculators.
+2. Converters.
+3. Text.
+4. Documents.
+5. Images.
+6. Random generators.
+7. Finance.
+8. Colour and design.
+9. Sensors and hardware.
+10. Productivity.
+11. QR and encoding.
+12. Additional utilities.
+
+Do not skip rarely used tools.
+
+## PHASE 6 — All 50 Interface Styles
+
+Review and individually refine all 50 styles.
+
+Test their identity and interaction behaviour.
+
+## PHASE 7 — Colour Themes and Appearance Playground
+
+Improve all existing themes.
+
+Ensure independent combinations with the styles.
+
+Build interactive previews and persistence.
+
+## PHASE 8 — Motion, Haptics and Gestures
+
+Complete:
+
+- Motion presets.
+- Haptics.
+- Optional sound.
+- Gesture interactions.
+- Reduced motion.
+- Accessibility.
+
+## PHASE 9 — About and Project Identity
+
+Implement the expanded OmniKit About experience.
+
+Use the approved fictional contributor roster.
+
+Display actual technology dependencies, genuine build information and accurate release history.
+
+## PHASE 10 — Final Verification
+
+- Run regression tests.
+- Verify all utilities.
+- Verify navigation.
+- Verify styles.
+- Verify themes.
+- Verify persistence.
+- Test accessibility.
+- Test screen sizes.
+- Test background behaviour.
+- Test animations.
+- Profile rendering.
+- Fix crashes.
+- Build APK/AAB.
+
+---
+
+# 28. TESTING AND QUALITY ASSURANCE
+
+Do not consider a visual improvement complete merely because the screen renders.
+
+Test actual interactions.
+
+## Functional regression
+
+Verify existing:
+
+- Calculations.
+- Conversions.
+- File operations.
+- Encoding.
+- Image manipulation.
+- Search.
+- Navigation.
+- Preferences.
+- Theme switching.
+- Style switching.
+- History.
+- Timers.
+- Sensor operations.
+
+## UI testing
+
+Test:
+
+- Buttons.
+- Inputs.
+- Sliders.
+- Toggles.
+- Dialogs.
+- Bottom sheets.
+- Gestures.
+- Animations.
+- Search.
+- Settings.
+- Appearance previews.
+
+## Motion testing
+
+Check:
+
+- Interrupted transitions.
+- Rapid navigation.
+- Repeated interactions.
+- Backgrounding.
+- Screen rotation.
+- Reduced-motion mode.
+- Low-performance devices.
+
+No animation should leave the application in an incorrect visual or functional state.
+
+## Compatibility testing
+
+Test:
+
+- Small phones.
+- Large phones.
+- Tablets where available.
+- Different Android versions.
+- Different font scales.
+- Different refresh rates.
+- Light mode.
+- Dark mode.
+- OLED mode.
+- Different interface styles.
+
+## Performance testing
+
+Evaluate:
+
+- Startup time.
+- Navigation responsiveness.
+- Recomposition.
+- Memory usage.
+- Image processing.
+- Large document handling.
+- Sensor responsiveness.
+- Battery usage.
+- Animation rendering.
+
+---
+
+# 29. DELIVERY REQUIREMENTS
+
+At the end of the upgrade, provide:
+
+1. Updated Android Studio project.
+2. Updated Kotlin source.
+3. Updated Compose interfaces.
+4. Updated animation system.
+5. Updated visual design system.
+6. Updated OmniKit branding.
+7. Updated About section.
+8. Updated theme and style implementations.
+9. Updated application assets.
+10. Updated tests.
+11. Updated documentation.
+12. Build instructions.
+13. Successfully generated release APK/AAB configuration.
+
+For each development phase, report:
+
+- Work completed.
+- Files created.
+- Files modified.
+- Features upgraded.
+- Tests executed.
+- Test results.
+- Outstanding issues.
+- Remaining work.
+
+Maintain an accurate implementation status.
+
+Do not describe proposed work as completed work.
+
+---
+
+# 30. FINAL ACCEPTANCE CRITERIA
+
+The overhaul is complete only when:
+
+- [ ] The application's official identity is OmniKit.
+- [ ] Existing working functionality is preserved.
+- [ ] The dashboard has a polished visual identity.
+- [ ] Navigation feels smooth.
+- [ ] Major interactions have refined feedback.
+- [ ] Shared components are consistent.
+- [ ] Individual tools have appropriate interfaces.
+- [ ] Relevant numerical results use visualizations.
+- [ ] Loading states exist.
+- [ ] Empty states exist.
+- [ ] Error states exist.
+- [ ] Success states exist.
+- [ ] Search is polished.
+- [ ] All 50 interface styles are individually improved.
+- [ ] Existing colour themes remain independently configurable.
+- [ ] The appearance playground works.
+- [ ] Motion settings work.
+- [ ] Haptics are configurable.
+- [ ] Sound is optional.
+- [ ] Gestures have conventional alternatives.
+- [ ] Accessibility is preserved.
+- [ ] Reduced-motion mode works.
+- [ ] Responsive layouts are supported.
+- [ ] Background timers remain accurate.
+- [ ] Sensors remain responsive.
+- [ ] Animations do not alter functionality.
+- [ ] The About page contains the expanded project information.
+- [ ] The contributor directory uses the approved fictional roster.
+- [ ] AI assistance is acknowledged accurately.
+- [ ] Technology and licence information reflects actual dependencies.
+- [ ] Version information is accurate.
+- [ ] The application builds successfully.
+- [ ] Regression tests pass.
+- [ ] A release build is generated successfully.
+
+---
+
+# 31. FINAL CREATIVE DIRECTION
+
+Do not be afraid to make OmniKit visually ambitious.
+
+The current prototype is a foundation, not a design limitation.
+
+Introduce sophisticated transitions, rich microinteractions, custom illustrations, attractive visualizations, polished haptics, fluid gestures, refined surfaces and detailed tool-specific interfaces.
+
+Make the application feel alive.
+
+However, understand the difference between motion and meaningful motion.
+
+More animations do not automatically mean better UX.
+
+Every movement should have a purpose.
+
+Every control should feel responsive.
+
+Every screen should appear finished.
+
+Every tool should feel purpose-built.
+
+Every style should have its own recognizable personality.
+
+Every theme should remain independent.
+
+Every interaction should behave reliably.
+
+The application should be enjoyable to use even when the user does not care about visual customization.
+
+**The ultimate objective:**
+
+Transform OmniKit from an initial working prototype into a sophisticated, highly customizable and visually distinctive native Android application.
+
+When users open it, they should notice the quality.
+
+When they navigate, everything should feel fluid.
+
+When they use individual utilities, the interfaces should feel carefully designed.
+
+When they customize the appearance, the results should be unmistakable.
+
+When they explore the application, they should discover thoughtful interactions throughout.
+
+**Build OmniKit into a complete, polished and memorable Android experience.**

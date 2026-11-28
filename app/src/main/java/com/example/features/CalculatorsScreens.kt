@@ -22,6 +22,7 @@ import androidx.compose.material.icons.automirrored.filled.Backspace
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.History
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -45,11 +46,19 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.core.design.BarDatum
+import com.example.core.design.LocalSemanticColors
+import com.example.core.design.OmniAnimatedResultText
+import com.example.core.design.OmniBannerCard
+import com.example.core.design.OmniBannerKind
+import com.example.core.design.OmniBarChart
 import com.example.core.design.OmniButton
 import com.example.core.design.OmniCard
 import com.example.core.design.OmniCopyRow
+import com.example.core.design.OmniEmptyState
 import com.example.core.design.OmniOutlinedButton
 import com.example.core.design.OmniSectionHeader
+import com.example.core.design.OmniTextStyles
 import com.example.core.design.copyToClipboard
 import com.example.domain.CalculatorEngine
 import com.example.domain.MathStatsFinanceEngine
@@ -113,7 +122,7 @@ fun StandardCalculatorScreen(vm: MainViewModel) {
       Column(modifier = Modifier.fillMaxWidth(), horizontalAlignment = Alignment.End) {
         Text(
           text = expr.ifBlank { "0" },
-          style = MaterialTheme.typography.titleLarge,
+          style = OmniTextStyles.tabularTitle(MaterialTheme.typography.titleLarge),
           color = MaterialTheme.colorScheme.onSurfaceVariant,
           textAlign = TextAlign.End,
         )
@@ -121,7 +130,7 @@ fun StandardCalculatorScreen(vm: MainViewModel) {
         val displayVal = finalOutput?.formatted ?: livePreview?.formatted ?: "0"
         Text(
           text = errorMsg ?: displayVal,
-          style = MaterialTheme.typography.displayMedium.copy(fontWeight = FontWeight.Bold),
+          style = OmniTextStyles.tabularDisplay(MaterialTheme.typography.displayMedium),
           color = if (errorMsg != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
           textAlign = TextAlign.End,
           modifier = Modifier.testTag("calc_result_text"),
@@ -131,7 +140,7 @@ fun StandardCalculatorScreen(vm: MainViewModel) {
           Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
               "Copy full ($full)",
-              style = MaterialTheme.typography.labelSmall,
+              style = OmniTextStyles.tabularBody(MaterialTheme.typography.labelSmall),
               color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             IconButton(onClick = { copyToClipboard(context, "Calculator Result", full) }) {
@@ -145,18 +154,29 @@ fun StandardCalculatorScreen(vm: MainViewModel) {
     if (showHistory) {
       OmniCard(modifier = Modifier.weight(1f)) {
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-          Text("History", style = MaterialTheme.typography.titleMedium)
-          TextButton(onClick = { vm.clearCalcHistory() }) {
-            Icon(Icons.Default.Delete, contentDescription = null)
-            Spacer(Modifier.width(4.dp))
-            Text("Clear")
+          Text("History", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+          if (history.isNotEmpty()) {
+            TextButton(onClick = { vm.clearCalcHistory() }) {
+              Icon(Icons.Default.Delete, contentDescription = null)
+              Spacer(Modifier.width(4.dp))
+              Text("Clear")
+            }
           }
         }
-        LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-          items(history) { item ->
-            OmniCard(onClick = { expr = item.result; finalOutput = null; showHistory = false }, padding = 10.dp) {
-              Text(item.expression, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-              Text("= ${item.result}", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+        if (history.isEmpty()) {
+          Spacer(Modifier.height(12.dp))
+          OmniEmptyState(
+            icon = Icons.Default.History,
+            title = "No Calculations Saved Yet",
+            subtitle = "Evaluate any expression with '=' to store it in local Room history.",
+          )
+        } else {
+          LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            items(history) { item ->
+              OmniCard(onClick = { expr = item.result; finalOutput = null; showHistory = false }, padding = 10.dp) {
+                Text(item.expression, style = OmniTextStyles.tabularBody(MaterialTheme.typography.bodySmall), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("= ${item.result}", style = OmniTextStyles.tabularTitle(MaterialTheme.typography.titleMedium), color = MaterialTheme.colorScheme.primary)
+              }
             }
           }
         }
@@ -197,6 +217,7 @@ fun StandardCalculatorScreen(vm: MainViewModel) {
           ) {
             row.forEach { key ->
               val isEquals = key == "="
+              val isOperator = key in setOf("÷", "×", "−", "+", "%")
               val modifier = Modifier.weight(1f).fillMaxSize().testTag("calc_key_$key")
               if (isEquals) {
                 OmniButton(
@@ -233,7 +254,12 @@ fun StandardCalculatorScreen(vm: MainViewModel) {
                   if (key == "⌫") {
                     Icon(Icons.AutoMirrored.Filled.Backspace, contentDescription = "Backspace")
                   } else {
-                    Text(key, style = MaterialTheme.typography.titleMedium)
+                    Text(
+                      key,
+                      style = MaterialTheme.typography.titleMedium,
+                      color = if (isOperator) MaterialTheme.colorScheme.primary else if (key == "C") MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
+                      fontWeight = if (isOperator || key == "C") FontWeight.Bold else FontWeight.Medium,
+                    )
                   }
                 }
               }
@@ -290,16 +316,15 @@ fun PercentageCalculatorScreen() {
     calc?.onSuccess { res ->
       OmniCard {
         Text("Result", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(
-          CalculatorEngine.formatNumber(res.result),
-          style = MaterialTheme.typography.displaySmall.copy(fontWeight = FontWeight.Bold),
-          color = MaterialTheme.colorScheme.primary,
+        OmniAnimatedResultText(
+          text = CalculatorEngine.formatNumber(res.result),
+          style = OmniTextStyles.tabularDisplay(MaterialTheme.typography.displaySmall),
         )
-        Spacer(Modifier.height(8.dp))
-        OmniCopyRow("Formula & Result", res.formula)
+        Spacer(Modifier.height(10.dp))
+        OmniCopyRow("Formula & Result", res.formula, isMonospace = true)
       }
     }?.onFailure { err ->
-      OmniCard { Text(err.message ?: "Invalid input", color = MaterialTheme.colorScheme.error) }
+      OmniBannerCard(title = "Calculation Error", message = err.message ?: "Invalid input", kind = OmniBannerKind.ERROR)
     }
   }
 }
@@ -343,14 +368,26 @@ fun DiscountCalculatorScreen() {
       Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
         Column {
           Text("Original Price", style = MaterialTheme.typography.labelSmall)
-          Text(CalculatorEngine.formatNumber(res.originalPrice, 2), style = MaterialTheme.typography.titleMedium)
+          Text(CalculatorEngine.formatNumber(res.originalPrice, 2), style = OmniTextStyles.tabularTitle(MaterialTheme.typography.titleMedium))
         }
         Column(horizontalAlignment = Alignment.End) {
           Text("Final Selling Price", style = MaterialTheme.typography.labelSmall)
-          Text(CalculatorEngine.formatNumber(res.finalPrice, 2), style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+          OmniAnimatedResultText(
+            text = CalculatorEngine.formatNumber(res.finalPrice, 2),
+            style = OmniTextStyles.tabularDisplay(MaterialTheme.typography.headlineMedium),
+          )
         }
       }
-      Spacer(Modifier.height(8.dp))
+      if (res.originalPrice > 0.0) {
+        Spacer(Modifier.height(10.dp))
+        OmniBarChart(
+          bars = listOf(
+            BarDatum("Final Price", res.finalPrice, CalculatorEngine.formatNumber(res.finalPrice, 2), MaterialTheme.colorScheme.primary),
+            BarDatum("Total Saved", res.totalSaved, CalculatorEngine.formatNumber(res.totalSaved, 2), LocalSemanticColors.current.success),
+          ),
+        )
+      }
+      Spacer(Modifier.height(10.dp))
       OmniCopyRow("Money Saved", "${CalculatorEngine.formatNumber(res.totalSaved, 2)} (${CalculatorEngine.formatNumber(res.effectivePercent, 2)}% effective)")
     }
 

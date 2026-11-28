@@ -59,7 +59,9 @@ import com.example.core.design.OmniButton
 import com.example.core.design.OmniCard
 import com.example.core.design.OmniCopyRow
 import com.example.core.design.OmniOutlinedButton
+import com.example.core.design.OmniProgressRing
 import com.example.core.design.OmniSectionHeader
+import com.example.core.design.OmniTextStyles
 import com.example.core.design.copyToClipboard
 import com.example.domain.MathStatsFinanceEngine
 import kotlinx.coroutines.delay
@@ -238,18 +240,31 @@ fun CountdownTimerScreen(vm: MainViewModel) {
       val progress = if (timer.totalMs > 0L) {
         (timer.remainingMs.toFloat() / timer.totalMs.toFloat()).coerceIn(0f, 1f)
       } else 0f
-      OmniCard {
+      OmniCard(accentColor = if (timer.finished) LocalSemanticColors.current.success else MaterialTheme.colorScheme.primary) {
         Row(
           modifier = Modifier.fillMaxWidth(),
           horizontalArrangement = Arrangement.SpaceBetween,
           verticalAlignment = Alignment.CenterVertically,
         ) {
+          OmniProgressRing(
+            progress = progress,
+            size = 76.dp,
+            strokeWidth = 7.dp,
+            activeColor = if (timer.finished) LocalSemanticColors.current.success else MaterialTheme.colorScheme.primary,
+          ) {
+            Text(
+              "${(progress * 100).toInt()}%",
+              style = OmniTextStyles.tabularBody(MaterialTheme.typography.labelSmall),
+              fontWeight = FontWeight.Bold,
+            )
+          }
+          Spacer(Modifier.width(12.dp))
           Column(modifier = Modifier.weight(1f)) {
             Text(timer.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
             Text(
               text = formatDurationHms(timer.remainingMs),
-              style = MaterialTheme.typography.displaySmall.copy(fontFamily = FontFamily.Monospace),
-              color = if (timer.finished) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
+              style = OmniTextStyles.monoCode(MaterialTheme.typography.headlineMedium).copy(fontWeight = FontWeight.Bold),
+              color = if (timer.finished) LocalSemanticColors.current.success else MaterialTheme.colorScheme.primary,
             )
             if (timer.finished) {
               Text("Completed!", style = MaterialTheme.typography.labelLarge, color = LocalSemanticColors.current.success)
@@ -273,8 +288,6 @@ fun CountdownTimerScreen(vm: MainViewModel) {
             }
           }
         }
-        Spacer(Modifier.height(6.dp))
-        LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth())
       }
     }
   }
@@ -306,7 +319,7 @@ fun StopwatchScreen(vm: MainViewModel) {
         Spacer(Modifier.height(6.dp))
         Text(
           text = formatStopwatchMs(state.elapsedMs),
-          style = MaterialTheme.typography.displayMedium.copy(fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold),
+          style = OmniTextStyles.monoCode(MaterialTheme.typography.displayMedium).copy(fontWeight = FontWeight.Bold),
           color = MaterialTheme.colorScheme.primary,
         )
         Spacer(Modifier.height(12.dp))
@@ -358,11 +371,19 @@ fun StopwatchScreen(vm: MainViewModel) {
         val lapNo = splitDurations.size - idx
         val split = splitDurations[idx]
         val total = state.lapsMs[idx]
-        OmniCard(padding = 12.dp) {
-          Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text("Lap #$lapNo", fontWeight = FontWeight.SemiBold)
-            Text(formatStopwatchMs(split), fontFamily = FontFamily.Monospace, color = MaterialTheme.colorScheme.primary)
-            Text("Total: ${formatStopwatchMs(total)}", fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall)
+        val isBest = bestLap != null && split == bestLap && splitDurations.size > 1
+        OmniCard(
+          accentColor = if (isBest) LocalSemanticColors.current.success else null,
+          padding = 12.dp,
+        ) {
+          Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            Text(
+              if (isBest) "Lap #$lapNo ★ Best" else "Lap #$lapNo",
+              fontWeight = FontWeight.SemiBold,
+              color = if (isBest) LocalSemanticColors.current.success else MaterialTheme.colorScheme.onSurface,
+            )
+            Text(formatStopwatchMs(split), style = OmniTextStyles.monoCode(MaterialTheme.typography.bodyMedium), color = MaterialTheme.colorScheme.primary)
+            Text("Total: ${formatStopwatchMs(total)}", style = OmniTextStyles.monoCode(MaterialTheme.typography.bodySmall))
           }
         }
       }
@@ -392,20 +413,47 @@ fun PomodoroTimerScreen(vm: MainViewModel) {
   ) {
     NotificationPermissionBanner()
 
-    OmniCard {
-      Text(
-        "${state.phase.label}  •  Cycle ${state.currentCycle}/${state.sessionsBeforeLong}",
-        style = MaterialTheme.typography.titleMedium,
-        color = MaterialTheme.colorScheme.primary,
-        fontWeight = FontWeight.Bold,
-      )
-      Spacer(Modifier.height(8.dp))
-      Text(
-        formatDurationHms(state.remainingMs),
-        style = MaterialTheme.typography.displayLarge.copy(fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold),
-      )
-      Text("Completed Focus Sessions Today: ${prefs.pomodoroCompletedToday}", style = MaterialTheme.typography.bodySmall)
-      Spacer(Modifier.height(12.dp))
+    val phaseTotalMs = when (state.phase) {
+      PomodoroPhase.WORK -> state.workMin * 60_000L
+      PomodoroPhase.SHORT_BREAK -> state.shortBreakMin * 60_000L
+      PomodoroPhase.LONG_BREAK -> state.longBreakMin * 60_000L
+    }.coerceAtLeast(1L)
+    val pomoProgress = (state.remainingMs.toFloat() / phaseTotalMs.toFloat()).coerceIn(0f, 1f)
+    val phaseAccent = when (state.phase) {
+      PomodoroPhase.WORK -> MaterialTheme.colorScheme.primary
+      PomodoroPhase.SHORT_BREAK -> LocalSemanticColors.current.success
+      PomodoroPhase.LONG_BREAK -> LocalSemanticColors.current.info
+    }
+
+    OmniCard(accentColor = phaseAccent) {
+      Column(modifier = Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(
+          "${state.phase.label}  •  Cycle ${state.currentCycle}/${state.sessionsBeforeLong}",
+          style = MaterialTheme.typography.titleMedium,
+          color = phaseAccent,
+          fontWeight = FontWeight.Bold,
+        )
+        Spacer(Modifier.height(12.dp))
+        OmniProgressRing(
+          progress = pomoProgress,
+          size = 196.dp,
+          strokeWidth = 14.dp,
+          activeColor = phaseAccent,
+        ) {
+          Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(
+              formatDurationHms(state.remainingMs),
+              style = OmniTextStyles.monoCode(MaterialTheme.typography.displaySmall).copy(fontWeight = FontWeight.Bold),
+            )
+            Text(
+              "${prefs.pomodoroCompletedToday} completed today",
+              style = MaterialTheme.typography.labelSmall,
+              color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+          }
+        }
+        Spacer(Modifier.height(14.dp))
+      }
       Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         OmniButton(
           onClick = { vm.togglePomodoro() },
@@ -519,22 +567,46 @@ fun HiitTimerScreen(vm: MainViewModel) {
   ) {
     NotificationPermissionBanner()
 
-    OmniCard {
-      Text(
-        "${state.phase.label} • Set ${state.currentSet}/${state.totalSets} • Round ${state.currentRound}/${state.roundsPerSet}",
-        style = MaterialTheme.typography.titleMedium,
-        color = MaterialTheme.colorScheme.primary,
-        fontWeight = FontWeight.Bold,
-      )
-      if (state.phase == HiitPhase.EXERCISE || state.phase == HiitPhase.REST) {
-        Text("Current / Next: $currentExercise", style = MaterialTheme.typography.bodyLarge)
+    val hiitPhaseTotalMs = when (state.phase) {
+      HiitPhase.WARMUP -> state.warmupSec * 1000L
+      HiitPhase.EXERCISE -> state.exerciseSec * 1000L
+      HiitPhase.REST -> state.restSec * 1000L
+      HiitPhase.SET_REST -> state.setRestSec * 1000L
+      HiitPhase.DONE -> 1L
+    }.coerceAtLeast(1L)
+    val hiitProgress = if (state.phase == HiitPhase.DONE) 1f else (state.remainingMs.toFloat() / hiitPhaseTotalMs.toFloat()).coerceIn(0f, 1f)
+    val hiitAccent = when (state.phase) {
+      HiitPhase.WARMUP -> LocalSemanticColors.current.warning
+      HiitPhase.EXERCISE -> MaterialTheme.colorScheme.primary
+      HiitPhase.REST, HiitPhase.SET_REST -> LocalSemanticColors.current.success
+      HiitPhase.DONE -> LocalSemanticColors.current.info
+    }
+
+    OmniCard(accentColor = hiitAccent) {
+      Column(modifier = Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(
+          "${state.phase.label} • Set ${state.currentSet}/${state.totalSets} • Round ${state.currentRound}/${state.roundsPerSet}",
+          style = MaterialTheme.typography.titleMedium,
+          color = hiitAccent,
+          fontWeight = FontWeight.Bold,
+        )
+        if (state.phase == HiitPhase.EXERCISE || state.phase == HiitPhase.REST) {
+          Text("Current / Next: $currentExercise", style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
+        }
+        Spacer(Modifier.height(10.dp))
+        OmniProgressRing(
+          progress = hiitProgress,
+          size = 186.dp,
+          strokeWidth = 14.dp,
+          activeColor = hiitAccent,
+        ) {
+          Text(
+            formatDurationHms(state.remainingMs),
+            style = OmniTextStyles.monoCode(MaterialTheme.typography.displaySmall).copy(fontWeight = FontWeight.Bold),
+          )
+        }
+        Spacer(Modifier.height(12.dp))
       }
-      Spacer(Modifier.height(6.dp))
-      Text(
-        formatDurationHms(state.remainingMs),
-        style = MaterialTheme.typography.displayLarge.copy(fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold),
-      )
-      Spacer(Modifier.height(10.dp))
       Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         OmniButton(
           onClick = { vm.toggleHiit() },
@@ -748,7 +820,8 @@ fun WorldClockScreen(vm: MainViewModel) {
   val commonZones = remember {
     listOf("UTC", "America/New_York", "America/Chicago", "America/Los_Angeles", "Europe/London", "Europe/Paris", "Asia/Dubai", "Asia/Kolkata", "Asia/Singapore", "Asia/Tokyo", "Australia/Sydney")
   }
-  val fmt = remember { DateTimeFormatter.ofPattern("EEE, MMM d • HH:mm:ss (XXX)") }
+  val pattern = if (prefs.defaultUse24HourClock) "EEE, MMM d • HH:mm:ss (XXX)" else "EEE, MMM d • hh:mm:ss a (XXX)"
+  val fmt = remember(pattern) { DateTimeFormatter.ofPattern(pattern, Locale.getDefault()) }
   val instant = Instant.ofEpochMilli(nowMillis)
 
   LazyColumn(

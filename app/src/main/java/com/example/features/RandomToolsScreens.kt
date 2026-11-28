@@ -1,7 +1,6 @@
 package com.example.features
 
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -15,12 +14,17 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Visibility
+import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -42,26 +46,47 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import com.example.core.design.LocalSemanticColors
+import com.example.core.design.MotionPreset
+import com.example.core.design.OmniAnimatedResultText
+import com.example.core.design.OmniBannerCard
+import com.example.core.design.OmniBannerKind
 import com.example.core.design.OmniButton
 import com.example.core.design.OmniCard
 import com.example.core.design.OmniCopyRow
 import com.example.core.design.OmniOutlinedButton
 import com.example.core.design.OmniSectionHeader
+import com.example.core.design.OmniSegmentedControl
+import com.example.core.design.OmniTextStyles
 import com.example.core.design.copyToClipboard
+import com.example.core.design.rememberOmniFeedback
+import com.example.core.design.rememberOmniMotion
 import com.example.domain.RandomEngine
 import kotlin.math.roundToInt
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun BasicDiceScreen() {
+  val motion = rememberOmniMotion()
+  val feedback = rememberOmniFeedback()
   var sides by remember { mutableIntStateOf(6) }
   var diceCount by remember { mutableIntStateOf(2) }
   var rollTrigger by remember { mutableIntStateOf(0) }
   var latestRolls by remember { mutableStateOf(listOf(3, 5)) }
   var history by remember { mutableStateOf<List<String>>(emptyList()) }
-  val spin by animateFloatAsState(targetValue = rollTrigger * 360f, animationSpec = tween(350), label = "diceSpin")
+  val spin by animateFloatAsState(
+    targetValue = if (motion.isInstant) 0f else rollTrigger * 360f,
+    animationSpec = motion.tweenSpec(MotionPreset.EXPRESSIVE),
+    label = "diceSpin",
+  )
+  val tilt by animateFloatAsState(
+    targetValue = if (motion.isReduced) 0f else (rollTrigger % 2) * 360f,
+    animationSpec = motion.tweenSpec(MotionPreset.STANDARD),
+    label = "diceTilt",
+  )
 
   Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
     OmniCard {
@@ -76,6 +101,7 @@ fun BasicDiceScreen() {
       Text("Dice count: $diceCount")
       Slider(value = diceCount.toFloat(), onValueChange = { diceCount = it.roundToInt() }, valueRange = 1f..10f, steps = 8)
       OmniButton(onClick = {
+        feedback.performSuccess()
         val rolled = List(diceCount) { RandomEngine.rollFairDie(sides) }
         latestRolls = rolled
         rollTrigger++
@@ -87,15 +113,23 @@ fun BasicDiceScreen() {
       FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         latestRolls.forEach { v ->
           Box(
-            modifier = Modifier.size(54.dp).graphicsLayer { rotationZ = spin }.clip(MaterialTheme.shapes.medium).background(MaterialTheme.colorScheme.primaryContainer),
+            modifier = Modifier
+              .size(56.dp)
+              .graphicsLayer {
+                rotationZ = spin
+                rotationX = tilt
+                cameraDistance = 12f * density
+              }
+              .clip(MaterialTheme.shapes.medium)
+              .background(MaterialTheme.colorScheme.primaryContainer),
             contentAlignment = Alignment.Center,
           ) {
-            Text(v.toString(), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimaryContainer)
+            Text(v.toString(), style = OmniTextStyles.tabularTitle(MaterialTheme.typography.titleLarge), fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimaryContainer)
           }
         }
       }
       Spacer(Modifier.height(8.dp))
-      Text("Total: ${latestRolls.sum()} • Average: ${"%.2f".format(latestRolls.average())}", fontWeight = FontWeight.SemiBold)
+      Text("Total: ${latestRolls.sum()} • Average: ${"%.2f".format(latestRolls.average())}", style = OmniTextStyles.tabularBody(MaterialTheme.typography.titleSmall), fontWeight = FontWeight.SemiBold)
     }
 
     if (history.isNotEmpty()) {
@@ -130,6 +164,13 @@ fun AdvancedDiceScreen() {
   val totalW = weights.sum().coerceAtLeast(0.001f)
 
   Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    if (loadedMode) {
+      OmniBannerCard(
+        title = "Loaded / Biased Dice Mode Active",
+        message = "Custom face probabilities are enabled. Results do not represent a fair uniform die.",
+        kind = OmniBannerKind.WARNING,
+      )
+    }
     OmniCard {
       Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
         Column(modifier = Modifier.weight(1f)) {
@@ -194,27 +235,41 @@ fun AdvancedDiceScreen() {
 
 @Composable
 fun BasicCoinScreen() {
+  val motion = rememberOmniMotion()
+  val feedback = rememberOmniFeedback()
   var flipCount by remember { mutableIntStateOf(1) }
   var trigger by remember { mutableIntStateOf(0) }
   var lastFlip by remember { mutableStateOf(RandomEngine.CoinSide.HEADS) }
   var headsTotal by remember { mutableIntStateOf(0) }
   var tailsTotal by remember { mutableIntStateOf(0) }
   var history by remember { mutableStateOf<List<String>>(emptyList()) }
-  val rot by animateFloatAsState(targetValue = trigger * 360f, animationSpec = tween(350), label = "coin")
+  val rot by animateFloatAsState(
+    targetValue = if (motion.isInstant) 0f else trigger * 540f,
+    animationSpec = motion.tweenSpec(MotionPreset.EXPRESSIVE),
+    label = "coin",
+  )
 
   Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
     OmniCard {
       Column(modifier = Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
         Box(
-          modifier = Modifier.size(110.dp).graphicsLayer { rotationY = rot }.clip(CircleShape).background(MaterialTheme.colorScheme.primary),
+          modifier = Modifier
+            .size(114.dp)
+            .graphicsLayer {
+              rotationY = rot
+              cameraDistance = 12f * density
+            }
+            .clip(CircleShape)
+            .background(if (lastFlip == RandomEngine.CoinSide.HEADS) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.secondary),
           contentAlignment = Alignment.Center,
         ) {
-          Text(if (lastFlip == RandomEngine.CoinSide.HEADS) "HEADS" else "TAILS", color = MaterialTheme.colorScheme.onPrimary, fontWeight = FontWeight.Bold)
+          Text(if (lastFlip == RandomEngine.CoinSide.HEADS) "HEADS" else "TAILS", color = if (lastFlip == RandomEngine.CoinSide.HEADS) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSecondary, fontWeight = FontWeight.Bold)
         }
         Spacer(Modifier.height(12.dp))
-        Text("Flips per tap: $flipCount")
+        Text("Flips per tap: $flipCount", style = OmniTextStyles.tabularBody(MaterialTheme.typography.bodyMedium))
         Slider(value = flipCount.toFloat(), onValueChange = { flipCount = it.roundToInt() }, valueRange = 1f..20f)
         OmniButton(onClick = {
+          feedback.performSuccess()
           val flips = List(flipCount) { RandomEngine.flipCoin(0.5) }
           lastFlip = flips.last()
           val h = flips.count { it == RandomEngine.CoinSide.HEADS }
@@ -248,6 +303,13 @@ fun AdvancedCoinScreen() {
   val effectiveHeadsProb = if (biasedMode) headsPct / 100.0 else 0.5
 
   Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    if (biasedMode) {
+      OmniBannerCard(
+        title = "Weighted / Biased Coin Mode Active",
+        message = "Coin bias is set to Heads ${headsPct.roundToInt()}% / Tails ${(100 - headsPct).roundToInt()}%.",
+        kind = OmniBannerKind.WARNING,
+      )
+    }
     OmniCard {
       Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
         Column {
@@ -341,6 +403,7 @@ fun RandomNumberScreen() {
 @Composable
 fun PasswordGeneratorScreen() {
   val context = LocalContext.current
+  val sem = LocalSemanticColors.current
   var mode by remember { mutableStateOf(RandomEngine.PasswordMode.STANDARD) }
   var length by remember { mutableIntStateOf(16) }
   var wordCount by remember { mutableIntStateOf(4) }
@@ -354,6 +417,7 @@ fun PasswordGeneratorScreen() {
   var avoidAmbiguous by remember { mutableStateOf(false) }
   var excluded by remember { mutableStateOf("") }
   var customChars by remember { mutableStateOf("") }
+  var maskPasswords by remember { mutableStateOf(false) }
   var generatedList by remember { mutableStateOf<List<Pair<String, Double>>>(emptyList()) }
   var error by remember { mutableStateOf<String?>(null) }
 
@@ -369,18 +433,19 @@ fun PasswordGeneratorScreen() {
 
   Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
     OmniCard {
-      FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        RandomEngine.PasswordMode.entries.forEach { m ->
-          FilterChip(selected = mode == m, onClick = { mode = m }, label = { Text(m.label) })
-        }
-      }
+      OmniSegmentedControl(
+        options = RandomEngine.PasswordMode.entries.toList(),
+        selected = mode,
+        onSelect = { mode = it },
+        labelFor = { it.label },
+      )
       Spacer(Modifier.height(8.dp))
       if (mode == RandomEngine.PasswordMode.PASSPHRASE) {
-        Text("Words: $wordCount")
+        Text("Words: $wordCount", style = OmniTextStyles.tabularBody(MaterialTheme.typography.bodyMedium))
         Slider(value = wordCount.toFloat(), onValueChange = { wordCount = it.roundToInt() }, valueRange = 2f..10f)
         OutlinedTextField(value = sep, onValueChange = { sep = it }, label = { Text("Separator") }, modifier = Modifier.fillMaxWidth())
       } else {
-        Text("Length: $length")
+        Text("Length: $length", style = OmniTextStyles.tabularBody(MaterialTheme.typography.bodyMedium))
         Slider(value = length.toFloat(), onValueChange = { length = it.roundToInt() }, valueRange = 4f..64f)
       }
       if (mode == RandomEngine.PasswordMode.STANDARD) {
@@ -391,26 +456,42 @@ fun PasswordGeneratorScreen() {
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) { Text("Avoid ambiguous (0O1lI)"); Switch(checked = avoidAmbiguous, onCheckedChange = { avoidAmbiguous = it }) }
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) { Text("Include Unicode (Devanagari/Arabic)"); Switch(checked = unicodeScript, onCheckedChange = { unicodeScript = it }) }
         if (unicodeScript) {
-          Text("Note: Many websites reject non-ASCII characters in passwords.", style = MaterialTheme.typography.bodySmall, color = LocalSemanticColors.current.warning)
+          OmniBannerCard(title = "Unicode Password Notice", message = "Many websites reject non-ASCII characters in passwords.", kind = OmniBannerKind.WARNING)
+          Spacer(Modifier.height(6.dp))
         }
         OutlinedTextField(value = excluded, onValueChange = { excluded = it }, label = { Text("Exclude characters") }, modifier = Modifier.fillMaxWidth())
         Spacer(Modifier.height(6.dp))
         OutlinedTextField(value = customChars, onValueChange = { customChars = it }, label = { Text("Extra custom characters") }, modifier = Modifier.fillMaxWidth())
       }
-      Text("Count: $bulkCount passwords")
+      Text("Count: $bulkCount passwords", style = OmniTextStyles.tabularBody(MaterialTheme.typography.bodyMedium))
       Slider(value = bulkCount.toFloat(), onValueChange = { bulkCount = it.roundToInt() }, valueRange = 1f..10f)
       OmniButton(onClick = { regenerate() }, modifier = Modifier.fillMaxWidth()) { Text("Generate Locally (SecureRandom)") }
-      error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+      error?.let {
+        Spacer(Modifier.height(6.dp))
+        OmniBannerCard(title = "Invalid Options", message = it, kind = OmniBannerKind.ERROR)
+      }
     }
 
     if (generatedList.isNotEmpty()) {
+      val entropy = generatedList.first().second
       OmniCard {
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-          Text("Entropy: ~${generatedList.first().second.roundToInt()} bits", fontWeight = FontWeight.Bold)
-          TextButton(onClick = { copyToClipboard(context, "Password List", generatedList.joinToString("\n") { it.first }) }) { Text("Copy All") }
+          Text("Entropy: ~${entropy.roundToInt()} bits", style = OmniTextStyles.tabularTitle(MaterialTheme.typography.titleMedium))
+          Row(verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = { maskPasswords = !maskPasswords }) {
+              Icon(if (maskPasswords) Icons.Default.Visibility else Icons.Default.VisibilityOff, contentDescription = "Toggle password masking")
+            }
+            TextButton(onClick = { copyToClipboard(context, "Password List", generatedList.joinToString("\n") { it.first }) }) { Text("Copy All") }
+          }
         }
+        LinearProgressIndicator(
+          progress = { (entropy / 128.0).toFloat().coerceIn(0.05f, 1f) },
+          color = if (entropy >= 80) sem.success else if (entropy >= 50) sem.warning else MaterialTheme.colorScheme.error,
+          modifier = Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp)),
+        )
+        Spacer(Modifier.height(8.dp))
         generatedList.forEachIndexed { idx, (pwd, _) ->
-          OmniCopyRow("Password ${idx + 1}", pwd)
+          OmniCopyRow("Password ${idx + 1}", if (maskPasswords) "•".repeat(pwd.length.coerceAtMost(24)) else pwd, isMonospace = true)
           Spacer(Modifier.height(6.dp))
         }
       }
@@ -420,25 +501,42 @@ fun PasswordGeneratorScreen() {
 
 @Composable
 fun PasswordStrengthScreen() {
+  val sem = LocalSemanticColors.current
   var pwd by remember { mutableStateOf("") }
+  var hidden by remember { mutableStateOf(false) }
   val report = remember(pwd) { RandomEngine.analyzePasswordStrength(pwd) }
+  val barColor = when {
+    report.score0to100 >= 75 -> sem.success
+    report.score0to100 >= 45 -> sem.warning
+    else -> MaterialTheme.colorScheme.error
+  }
   Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
     OmniCard {
-      OutlinedTextField(value = pwd, onValueChange = { pwd = it }, label = { Text("Enter password to test locally") }, modifier = Modifier.fillMaxWidth())
+      OutlinedTextField(
+        value = pwd,
+        onValueChange = { pwd = it },
+        label = { Text("Enter password to test locally") },
+        visualTransformation = if (hidden) PasswordVisualTransformation() else VisualTransformation.None,
+        trailingIcon = {
+          IconButton(onClick = { hidden = !hidden }) {
+            Icon(if (hidden) Icons.Default.Visibility else Icons.Default.VisibilityOff, contentDescription = "Toggle visibility")
+          }
+        },
+        modifier = Modifier.fillMaxWidth(),
+      )
       Spacer(Modifier.height(6.dp))
       Text("Evaluated 100% locally in memory; never logged or transmitted.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
     OmniCard {
-      Text("${report.label} (${report.score0to100}/100)", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+      OmniAnimatedResultText("${report.label} (${report.score0to100}/100)", color = barColor)
       Spacer(Modifier.height(6.dp))
-      LinearProgressIndicator(progress = { report.score0to100 / 100f }, modifier = Modifier.fillMaxWidth())
+      LinearProgressIndicator(progress = { report.score0to100 / 100f }, color = barColor, modifier = Modifier.fillMaxWidth().height(10.dp).clip(RoundedCornerShape(5.dp)))
       Spacer(Modifier.height(8.dp))
-      Text("Estimated Entropy: ${"%.1f".format(report.entropyBits)} bits")
-      Text("Estimated Offline Brute-Force Time: ${report.estimatedCrackTime}")
-      if (report.warnings.isNotEmpty()) {
-        Spacer(Modifier.height(8.dp))
-        report.warnings.forEach { Text("• $it", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
-      }
+      Text("Estimated Entropy: ${"%.1f".format(report.entropyBits)} bits", style = OmniTextStyles.tabularBody(MaterialTheme.typography.bodyMedium))
+      Text("Estimated Offline Brute-Force Time: ${report.estimatedCrackTime}", style = OmniTextStyles.tabularBody(MaterialTheme.typography.bodyMedium))
+    }
+    if (report.warnings.isNotEmpty()) {
+      OmniBannerCard(title = "Weakness Advisories", message = report.warnings.joinToString("\n") { "• $it" }, kind = OmniBannerKind.WARNING)
     }
   }
 }
@@ -583,10 +681,13 @@ fun DecisionMakerScreen() {
       }, modifier = Modifier.fillMaxWidth()) { Text("Decide!") }
     }
     OmniCard {
-      Text(result, style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
-      Spacer(Modifier.height(6.dp))
-      Text("Entertainment Disclaimer: Please don't entrust your life savings, medical care, legal contracts, or major life choices to a random button.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+      OmniAnimatedResultText(result, style = MaterialTheme.typography.displaySmall)
     }
+    OmniBannerCard(
+      title = "Entertainment Disclaimer",
+      message = "Please don't entrust your life savings, medical care, legal contracts, or major life choices to a random button.",
+      kind = OmniBannerKind.INFO,
+    )
     if (history.isNotEmpty()) {
       OmniCard {
         OmniSectionHeader("Recent Decisions")

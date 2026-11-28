@@ -51,10 +51,21 @@ enum class DensityMode(val label: String, val scale: Float) {
   SPACIOUS("Spacious", 1.18f),
 }
 
-enum class AnimationIntensity(val label: String, val multiplier: Float) {
-  REDUCED("Reduced", 0f),
-  BALANCED("Balanced", 1f),
-  EXPRESSIVE("Expressive", 1.35f),
+enum class AnimationIntensity(val label: String, val multiplier: Float, val summary: String) {
+  FULL("Full Motion", 1.25f, "Rich springs, transitions & ambient visuals"),
+  BALANCED("Balanced", 0.92f, "Responsive transitions with restrained ambient motion"),
+  REDUCED("Reduced", 0.35f, "Fast crossfades, no bounce or parallax"),
+  MINIMAL("Minimal", 0f, "Instant transitions with zero decorative motion");
+
+  companion object {
+    fun fromSerialized(raw: String?): AnimationIntensity = when (raw?.uppercase()) {
+      "FULL", "EXPRESSIVE" -> FULL
+      "BALANCED" -> BALANCED
+      "REDUCED" -> REDUCED
+      "MINIMAL" -> MINIMAL
+      else -> BALANCED
+    }
+  }
 }
 
 @Immutable
@@ -81,6 +92,7 @@ data class StyleTokens(
   val capsuleButtons: Boolean = false,
   val iconFrameCorner: Dp = 12.dp,
   val iconFrameFilled: Boolean = true,
+  val motionPersonality: MotionPersonality = MotionPersonality.FLUID_ORGANIC,
 )
 
 object InterfaceStyleRegistry {
@@ -91,6 +103,7 @@ object InterfaceStyleRegistry {
       cardCornerRadius = 24.dp, buttonCornerRadius = 20.dp, inputCornerRadius = 16.dp,
       borderWidth = 0.dp, cardElevation = 2.dp, cardPadding = 16.dp, elementSpacing = 12.dp,
       preferredFont = StyleFontChoice.SYSTEM_SANS, iconFrameCorner = 16.dp,
+      motionPersonality = MotionPersonality.FLUID_ORGANIC,
     ),
     StyleTokens(
       id = "material_3_expressive", name = "Material 3 Expressive", category = "Modern",
@@ -99,6 +112,7 @@ object InterfaceStyleRegistry {
       borderWidth = 1.5.dp, cardElevation = 4.dp, cardPadding = 18.dp, elementSpacing = 14.dp,
       preferredFont = StyleFontChoice.OUTFIT_ROUNDED, capsuleButtons = true,
       showDecorativeAccentBar = true, iconFrameCorner = 20.dp,
+      motionPersonality = MotionPersonality.SNAPPY_TACTILE,
     ),
     StyleTokens(
       id = "liquid_glass", name = "Liquid Glass", category = "Glass & Depth",
@@ -108,6 +122,7 @@ object InterfaceStyleRegistry {
       surfaceTreatment = SurfaceTreatment.LIQUID_REFRACTION,
       backgroundPattern = BackgroundPattern.AURORA_WAVE,
       preferredFont = StyleFontChoice.SYSTEM_SANS, iconFrameCorner = 18.dp,
+      motionPersonality = MotionPersonality.FLUID_ORGANIC,
     ),
     StyleTokens(
       id = "glassmorphism", name = "Glassmorphism", category = "Glass & Depth",
@@ -117,6 +132,7 @@ object InterfaceStyleRegistry {
       surfaceTreatment = SurfaceTreatment.TRANSLUCENT_GLASS,
       backgroundPattern = BackgroundPattern.AURORA_WAVE,
       preferredFont = StyleFontChoice.DM_SANS, iconFrameCorner = 14.dp,
+      motionPersonality = MotionPersonality.FLUID_ORGANIC,
     ),
     StyleTokens(
       id = "frosted_acrylic", name = "Frosted Acrylic", category = "Glass & Depth",
@@ -125,6 +141,7 @@ object InterfaceStyleRegistry {
       borderWidth = 1.dp, cardElevation = 2.dp, surfaceAlpha = 0.86f,
       surfaceTreatment = SurfaceTreatment.FROSTED_ACRYLIC,
       preferredFont = StyleFontChoice.DM_SANS, iconFrameCorner = 10.dp,
+      motionPersonality = MotionPersonality.EDITORIAL_GRACEFUL,
     ),
     StyleTokens(
       id = "classic_brutalism", name = "Classic Brutalism", category = "Brutalist",
@@ -134,6 +151,7 @@ object InterfaceStyleRegistry {
       surfaceTreatment = SurfaceTreatment.HARD_BRUTALIST,
       preferredFont = StyleFontChoice.JETBRAINS_MONO, uppercaseHeaders = true,
       iconFrameCorner = 0.dp, iconFrameFilled = false,
+      motionPersonality = MotionPersonality.MECHANICAL_TERMINAL,
     ),
     StyleTokens(
       id = "neo_brutalism", name = "Neo-Brutalism", category = "Brutalist",
@@ -143,6 +161,7 @@ object InterfaceStyleRegistry {
       surfaceTreatment = SurfaceTreatment.HARD_BRUTALIST,
       preferredFont = StyleFontChoice.SPACE_GROTESK, showDecorativeAccentBar = true,
       iconFrameCorner = 6.dp,
+      motionPersonality = MotionPersonality.SNAPPY_TACTILE,
     ),
     StyleTokens(
       id = "swiss_minimalism", name = "Swiss Minimalism", category = "Minimal",
@@ -151,6 +170,7 @@ object InterfaceStyleRegistry {
       borderWidth = 1.dp, cardElevation = 0.dp, cardPadding = 18.dp, elementSpacing = 14.dp,
       preferredFont = StyleFontChoice.DM_SANS, uppercaseHeaders = true,
       showDecorativeAccentBar = true, iconFrameCorner = 2.dp, iconFrameFilled = false,
+      motionPersonality = MotionPersonality.PRECISE_MINIMAL,
     ),
     StyleTokens(
       id = "ultra_minimal", name = "Ultra-Minimal", category = "Minimal",
@@ -158,6 +178,7 @@ object InterfaceStyleRegistry {
       cardCornerRadius = 12.dp, buttonCornerRadius = 12.dp, inputCornerRadius = 12.dp,
       borderWidth = 0.5.dp, cardElevation = 0.dp, cardPadding = 20.dp, elementSpacing = 16.dp,
       preferredFont = StyleFontChoice.DM_SANS, iconFrameCorner = 12.dp, iconFrameFilled = false,
+      motionPersonality = MotionPersonality.PRECISE_MINIMAL,
     ),
     StyleTokens(
       id = "flat_design", name = "Flat Design", category = "Minimal",
@@ -165,6 +186,7 @@ object InterfaceStyleRegistry {
       cardCornerRadius = 10.dp, buttonCornerRadius = 8.dp, inputCornerRadius = 8.dp,
       borderWidth = 0.dp, cardElevation = 0.dp,
       preferredFont = StyleFontChoice.SYSTEM_SANS, iconFrameCorner = 8.dp,
+      motionPersonality = MotionPersonality.PRECISE_MINIMAL,
     ),
     StyleTokens(
       id = "fluent_inspired", name = "Fluent-Inspired", category = "Platform",
@@ -173,6 +195,7 @@ object InterfaceStyleRegistry {
       borderWidth = 1.dp, cardElevation = 2.dp, surfaceAlpha = 0.90f,
       surfaceTreatment = SurfaceTreatment.FROSTED_ACRYLIC,
       preferredFont = StyleFontChoice.SYSTEM_SANS, iconFrameCorner = 6.dp,
+      motionPersonality = MotionPersonality.PRECISE_MINIMAL,
     ),
     StyleTokens(
       id = "one_ui_inspired", name = "One UI-Inspired", category = "Platform",
@@ -180,6 +203,7 @@ object InterfaceStyleRegistry {
       cardCornerRadius = 26.dp, buttonCornerRadius = 24.dp, inputCornerRadius = 20.dp,
       borderWidth = 0.dp, cardElevation = 1.dp, cardPadding = 20.dp, elementSpacing = 14.dp,
       preferredFont = StyleFontChoice.SYSTEM_SANS, capsuleButtons = true, iconFrameCorner = 18.dp,
+      motionPersonality = MotionPersonality.FLUID_ORGANIC,
     ),
     StyleTokens(
       id = "pixel_android", name = "Pixel Android-Inspired", category = "Platform",
@@ -187,6 +211,7 @@ object InterfaceStyleRegistry {
       cardCornerRadius = 22.dp, buttonCornerRadius = 24.dp, inputCornerRadius = 16.dp,
       borderWidth = 0.dp, cardElevation = 1.dp, cardPadding = 16.dp,
       preferredFont = StyleFontChoice.OUTFIT_ROUNDED, capsuleButtons = true, iconFrameCorner = 16.dp,
+      motionPersonality = MotionPersonality.FLUID_ORGANIC,
     ),
     StyleTokens(
       id = "cupertino_inspired", name = "Cupertino-Inspired", category = "Platform",
@@ -194,6 +219,7 @@ object InterfaceStyleRegistry {
       cardCornerRadius = 14.dp, buttonCornerRadius = 12.dp, inputCornerRadius = 10.dp,
       borderWidth = 0.6.dp, cardElevation = 0.dp, cardPadding = 16.dp, elementSpacing = 10.dp,
       preferredFont = StyleFontChoice.DM_SANS, iconFrameCorner = 10.dp,
+      motionPersonality = MotionPersonality.EDITORIAL_GRACEFUL,
     ),
     StyleTokens(
       id = "skeuomorphic", name = "Skeuomorphic", category = "Tactile",
@@ -202,6 +228,7 @@ object InterfaceStyleRegistry {
       borderWidth = 1.5.dp, cardElevation = 6.dp,
       surfaceTreatment = SurfaceTreatment.NEUMORPHIC_RAISED,
       preferredFont = StyleFontChoice.SYSTEM_SANS, iconFrameCorner = 10.dp,
+      motionPersonality = MotionPersonality.SNAPPY_TACTILE,
     ),
     StyleTokens(
       id = "light_neumorphism", name = "Light Neumorphism", category = "Tactile",
@@ -210,6 +237,7 @@ object InterfaceStyleRegistry {
       borderWidth = 1.dp, cardElevation = 8.dp,
       surfaceTreatment = SurfaceTreatment.NEUMORPHIC_RAISED,
       preferredFont = StyleFontChoice.OUTFIT_ROUNDED, iconFrameCorner = 14.dp,
+      motionPersonality = MotionPersonality.SNAPPY_TACTILE,
     ),
     StyleTokens(
       id = "dark_neumorphism", name = "Dark Neumorphism", category = "Tactile",
@@ -218,6 +246,7 @@ object InterfaceStyleRegistry {
       borderWidth = 1.2.dp, cardElevation = 8.dp,
       surfaceTreatment = SurfaceTreatment.NEUMORPHIC_RAISED,
       preferredFont = StyleFontChoice.OUTFIT_ROUNDED, iconFrameCorner = 14.dp,
+      motionPersonality = MotionPersonality.SNAPPY_TACTILE,
     ),
     StyleTokens(
       id = "claymorphism", name = "Claymorphism", category = "Tactile",
@@ -226,6 +255,7 @@ object InterfaceStyleRegistry {
       borderWidth = 2.dp, cardElevation = 10.dp, cardPadding = 18.dp,
       surfaceTreatment = SurfaceTreatment.INFLATED_CLAY,
       preferredFont = StyleFontChoice.OUTFIT_ROUNDED, capsuleButtons = true, iconFrameCorner = 20.dp,
+      motionPersonality = MotionPersonality.SNAPPY_TACTILE,
     ),
     StyleTokens(
       id = "soft_ui", name = "Soft UI", category = "Tactile",
@@ -233,6 +263,7 @@ object InterfaceStyleRegistry {
       cardCornerRadius = 18.dp, buttonCornerRadius = 14.dp, inputCornerRadius = 14.dp,
       borderWidth = 0.8.dp, cardElevation = 3.dp,
       preferredFont = StyleFontChoice.DM_SANS, iconFrameCorner = 14.dp,
+      motionPersonality = MotionPersonality.FLUID_ORGANIC,
     ),
     StyleTokens(
       id = "bento_grid", name = "Bento Grid", category = "Layout",
@@ -240,6 +271,7 @@ object InterfaceStyleRegistry {
       cardCornerRadius = 20.dp, buttonCornerRadius = 14.dp, inputCornerRadius = 14.dp,
       borderWidth = 1.2.dp, cardElevation = 0.dp, cardPadding = 14.dp, elementSpacing = 10.dp,
       preferredFont = StyleFontChoice.SPACE_GROTESK, showDecorativeAccentBar = true, iconFrameCorner = 12.dp,
+      motionPersonality = MotionPersonality.SNAPPY_TACTILE,
     ),
     StyleTokens(
       id = "dense_pro", name = "Dense Professional Dashboard", category = "Layout",
@@ -247,6 +279,7 @@ object InterfaceStyleRegistry {
       cardCornerRadius = 6.dp, buttonCornerRadius = 4.dp, inputCornerRadius = 4.dp,
       borderWidth = 1.dp, cardElevation = 0.dp, cardPadding = 10.dp, elementSpacing = 6.dp,
       preferredFont = StyleFontChoice.DM_SANS, iconFrameCorner = 4.dp,
+      motionPersonality = MotionPersonality.PRECISE_MINIMAL,
     ),
     StyleTokens(
       id = "editorial_magazine", name = "Editorial Magazine", category = "Editorial",
@@ -255,6 +288,7 @@ object InterfaceStyleRegistry {
       borderWidth = 1.dp, cardElevation = 0.dp, cardPadding = 20.dp, elementSpacing = 16.dp,
       preferredFont = StyleFontChoice.PLAYFAIR_SERIF, showDecorativeAccentBar = true,
       iconFrameCorner = 4.dp, iconFrameFilled = false,
+      motionPersonality = MotionPersonality.EDITORIAL_GRACEFUL,
     ),
     StyleTokens(
       id = "bauhaus", name = "Bauhaus", category = "Art & Geometric",
@@ -264,6 +298,7 @@ object InterfaceStyleRegistry {
       surfaceTreatment = SurfaceTreatment.HARD_BRUTALIST,
       backgroundPattern = BackgroundPattern.BAUHAUS_SHAPES,
       preferredFont = StyleFontChoice.SPACE_GROTESK, uppercaseHeaders = true, iconFrameCorner = 24.dp,
+      motionPersonality = MotionPersonality.MECHANICAL_TERMINAL,
     ),
     StyleTokens(
       id = "memphis_design", name = "Memphis Design", category = "Art & Geometric",
@@ -273,6 +308,7 @@ object InterfaceStyleRegistry {
       surfaceTreatment = SurfaceTreatment.HARD_BRUTALIST,
       backgroundPattern = BackgroundPattern.MEMPHIS_GEO,
       preferredFont = StyleFontChoice.OUTFIT_ROUNDED, showDecorativeAccentBar = true, iconFrameCorner = 14.dp,
+      motionPersonality = MotionPersonality.ENERGETIC_ARCADE,
     ),
     StyleTokens(
       id = "y2k", name = "Y2K", category = "Retro-Futuristic",
@@ -281,6 +317,7 @@ object InterfaceStyleRegistry {
       borderWidth = 1.5.dp, cardElevation = 5.dp, glowStrength = 0.3f,
       surfaceTreatment = SurfaceTreatment.CHROME_METALLIC,
       preferredFont = StyleFontChoice.SPACE_GROTESK, capsuleButtons = true, iconFrameCorner = 18.dp,
+      motionPersonality = MotionPersonality.ENERGETIC_ARCADE,
     ),
     StyleTokens(
       id = "vaporwave", name = "Vaporwave", category = "Retro-Futuristic",
@@ -290,6 +327,7 @@ object InterfaceStyleRegistry {
       surfaceTreatment = SurfaceTreatment.GRADIENT_GLOW,
       backgroundPattern = BackgroundPattern.VAPORWAVE_HORIZON,
       preferredFont = StyleFontChoice.SPACE_GROTESK, uppercaseHeaders = true, iconFrameCorner = 4.dp,
+      motionPersonality = MotionPersonality.FLUID_ORGANIC,
     ),
     StyleTokens(
       id = "synthwave", name = "Synthwave", category = "Retro-Futuristic",
@@ -299,6 +337,7 @@ object InterfaceStyleRegistry {
       surfaceTreatment = SurfaceTreatment.GRADIENT_GLOW,
       backgroundPattern = BackgroundPattern.VAPORWAVE_HORIZON,
       preferredFont = StyleFontChoice.SPACE_GROTESK, uppercaseHeaders = true, iconFrameCorner = 8.dp,
+      motionPersonality = MotionPersonality.ENERGETIC_ARCADE,
     ),
     StyleTokens(
       id = "cyberpunk", name = "Cyberpunk", category = "Retro-Futuristic",
@@ -309,6 +348,7 @@ object InterfaceStyleRegistry {
       backgroundPattern = BackgroundPattern.SCANLINES,
       preferredFont = StyleFontChoice.JETBRAINS_MONO, uppercaseHeaders = true,
       showDecorativeAccentBar = true, iconFrameCorner = 2.dp,
+      motionPersonality = MotionPersonality.ENERGETIC_ARCADE,
     ),
     StyleTokens(
       id = "retro_terminal", name = "Retro Terminal", category = "Terminal",
@@ -319,6 +359,7 @@ object InterfaceStyleRegistry {
       backgroundPattern = BackgroundPattern.SCANLINES,
       preferredFont = StyleFontChoice.JETBRAINS_MONO, uppercaseHeaders = true,
       iconFrameCorner = 0.dp, iconFrameFilled = false,
+      motionPersonality = MotionPersonality.MECHANICAL_TERMINAL,
     ),
     StyleTokens(
       id = "hacker_console", name = "Hacker Console", category = "Terminal",
@@ -329,6 +370,7 @@ object InterfaceStyleRegistry {
       backgroundPattern = BackgroundPattern.DOT_GRID,
       preferredFont = StyleFontChoice.JETBRAINS_MONO, uppercaseHeaders = true,
       iconFrameCorner = 2.dp, iconFrameFilled = false,
+      motionPersonality = MotionPersonality.MECHANICAL_TERMINAL,
     ),
     StyleTokens(
       id = "monochrome_industrial", name = "Monochrome Industrial", category = "Industrial",
@@ -337,6 +379,7 @@ object InterfaceStyleRegistry {
       borderWidth = 2.dp, cardElevation = 0.dp,
       preferredFont = StyleFontChoice.SPACE_GROTESK, uppercaseHeaders = true,
       showDecorativeAccentBar = true, iconFrameCorner = 3.dp,
+      motionPersonality = MotionPersonality.MECHANICAL_TERMINAL,
     ),
     StyleTokens(
       id = "high_contrast_a11y", name = "High-Contrast Accessibility", category = "Accessibility",
@@ -344,6 +387,7 @@ object InterfaceStyleRegistry {
       cardCornerRadius = 12.dp, buttonCornerRadius = 10.dp, inputCornerRadius = 10.dp,
       borderWidth = 2.5.dp, cardElevation = 0.dp, cardPadding = 18.dp, elementSpacing = 14.dp,
       preferredFont = StyleFontChoice.SYSTEM_SANS, iconFrameCorner = 10.dp,
+      motionPersonality = MotionPersonality.PRECISE_MINIMAL,
     ),
     StyleTokens(
       id = "outline_wireframe", name = "Outline Wireframe", category = "Minimal",
@@ -353,6 +397,7 @@ object InterfaceStyleRegistry {
       surfaceTreatment = SurfaceTreatment.WIREFRAME_OUTLINE,
       backgroundPattern = BackgroundPattern.DOT_GRID,
       preferredFont = StyleFontChoice.JETBRAINS_MONO, iconFrameCorner = 8.dp, iconFrameFilled = false,
+      motionPersonality = MotionPersonality.PRECISE_MINIMAL,
     ),
     StyleTokens(
       id = "metro_tiles", name = "Metro Tiles", category = "Layout",
@@ -361,6 +406,7 @@ object InterfaceStyleRegistry {
       borderWidth = 0.dp, cardElevation = 0.dp, cardPadding = 14.dp, elementSpacing = 6.dp,
       surfaceTreatment = SurfaceTreatment.METRO_BLOCK,
       preferredFont = StyleFontChoice.DM_SANS, iconFrameCorner = 0.dp,
+      motionPersonality = MotionPersonality.MECHANICAL_TERMINAL,
     ),
     StyleTokens(
       id = "rounded_friendly", name = "Rounded Friendly", category = "Soft & Organic",
@@ -368,6 +414,7 @@ object InterfaceStyleRegistry {
       cardCornerRadius = 28.dp, buttonCornerRadius = 24.dp, inputCornerRadius = 20.dp,
       borderWidth = 0.dp, cardElevation = 3.dp, cardPadding = 18.dp, elementSpacing = 14.dp,
       preferredFont = StyleFontChoice.OUTFIT_ROUNDED, capsuleButtons = true, iconFrameCorner = 20.dp,
+      motionPersonality = MotionPersonality.FLUID_ORGANIC,
     ),
     StyleTokens(
       id = "sharp_geometric", name = "Sharp Geometric", category = "Art & Geometric",
@@ -375,6 +422,7 @@ object InterfaceStyleRegistry {
       cardCornerRadius = 0.dp, buttonCornerRadius = 0.dp, inputCornerRadius = 0.dp,
       borderWidth = 1.5.dp, cardElevation = 0.dp,
       preferredFont = StyleFontChoice.SPACE_GROTESK, showDecorativeAccentBar = true, iconFrameCorner = 0.dp,
+      motionPersonality = MotionPersonality.MECHANICAL_TERMINAL,
     ),
     StyleTokens(
       id = "pill_and_capsule", name = "Pill and Capsule", category = "Soft & Organic",
@@ -382,6 +430,7 @@ object InterfaceStyleRegistry {
       cardCornerRadius = 32.dp, buttonCornerRadius = 50.dp, inputCornerRadius = 32.dp,
       borderWidth = 1.dp, cardElevation = 2.dp, capsuleButtons = true,
       preferredFont = StyleFontChoice.OUTFIT_ROUNDED, iconFrameCorner = 50.dp,
+      motionPersonality = MotionPersonality.FLUID_ORGANIC,
     ),
     StyleTokens(
       id = "organic_natural", name = "Organic Natural", category = "Soft & Organic",
@@ -390,6 +439,7 @@ object InterfaceStyleRegistry {
       borderWidth = 1.dp, cardElevation = 1.dp, cardPadding = 18.dp, elementSpacing = 14.dp,
       surfaceTreatment = SurfaceTreatment.PAPER_TEXTURE,
       preferredFont = StyleFontChoice.DM_SANS, iconFrameCorner = 16.dp,
+      motionPersonality = MotionPersonality.EDITORIAL_GRACEFUL,
     ),
     StyleTokens(
       id = "paper_and_print", name = "Paper and Print", category = "Editorial",
@@ -398,6 +448,7 @@ object InterfaceStyleRegistry {
       borderWidth = 1.dp, cardElevation = 1.dp,
       surfaceTreatment = SurfaceTreatment.PAPER_TEXTURE,
       preferredFont = StyleFontChoice.PLAYFAIR_SERIF, iconFrameCorner = 4.dp, iconFrameFilled = false,
+      motionPersonality = MotionPersonality.EDITORIAL_GRACEFUL,
     ),
     StyleTokens(
       id = "notebook_journal", name = "Notebook Journal", category = "Editorial",
@@ -407,6 +458,7 @@ object InterfaceStyleRegistry {
       surfaceTreatment = SurfaceTreatment.PAPER_TEXTURE,
       backgroundPattern = BackgroundPattern.NOTEBOOK_RULED,
       preferredFont = StyleFontChoice.PLAYFAIR_SERIF, showDecorativeAccentBar = true, iconFrameCorner = 8.dp,
+      motionPersonality = MotionPersonality.EDITORIAL_GRACEFUL,
     ),
     StyleTokens(
       id = "chalkboard", name = "Chalkboard", category = "Thematic",
@@ -416,6 +468,7 @@ object InterfaceStyleRegistry {
       surfaceTreatment = SurfaceTreatment.CHALK_MATTE,
       backgroundPattern = BackgroundPattern.CHALK_DUST,
       preferredFont = StyleFontChoice.OUTFIT_ROUNDED, iconFrameCorner = 8.dp, iconFrameFilled = false,
+      motionPersonality = MotionPersonality.EDITORIAL_GRACEFUL,
     ),
     StyleTokens(
       id = "blueprint", name = "Blueprint", category = "Thematic",
@@ -426,6 +479,7 @@ object InterfaceStyleRegistry {
       backgroundPattern = BackgroundPattern.BLUEPRINT_GRID,
       preferredFont = StyleFontChoice.JETBRAINS_MONO, uppercaseHeaders = true,
       iconFrameCorner = 2.dp, iconFrameFilled = false,
+      motionPersonality = MotionPersonality.MECHANICAL_TERMINAL,
     ),
     StyleTokens(
       id = "pixel_art", name = "Pixel Art", category = "Thematic",
@@ -435,6 +489,7 @@ object InterfaceStyleRegistry {
       surfaceTreatment = SurfaceTreatment.HARD_BRUTALIST,
       backgroundPattern = BackgroundPattern.PIXEL_CHECKER,
       preferredFont = StyleFontChoice.JETBRAINS_MONO, uppercaseHeaders = true, iconFrameCorner = 0.dp,
+      motionPersonality = MotionPersonality.ENERGETIC_ARCADE,
     ),
     StyleTokens(
       id = "arcade_neon", name = "Arcade Neon", category = "Retro-Futuristic",
@@ -444,6 +499,7 @@ object InterfaceStyleRegistry {
       surfaceTreatment = SurfaceTreatment.GRADIENT_GLOW,
       backgroundPattern = BackgroundPattern.DOT_GRID,
       preferredFont = StyleFontChoice.SPACE_GROTESK, uppercaseHeaders = true, iconFrameCorner = 10.dp,
+      motionPersonality = MotionPersonality.ENERGETIC_ARCADE,
     ),
     StyleTokens(
       id = "gradient_glow", name = "Gradient Glow", category = "Glass & Depth",
@@ -453,6 +509,7 @@ object InterfaceStyleRegistry {
       surfaceTreatment = SurfaceTreatment.GRADIENT_GLOW,
       backgroundPattern = BackgroundPattern.AURORA_WAVE,
       preferredFont = StyleFontChoice.SYSTEM_SANS, iconFrameCorner = 16.dp,
+      motionPersonality = MotionPersonality.FLUID_ORGANIC,
     ),
     StyleTokens(
       id = "aurora", name = "Aurora", category = "Glass & Depth",
@@ -462,6 +519,7 @@ object InterfaceStyleRegistry {
       surfaceTreatment = SurfaceTreatment.TRANSLUCENT_GLASS,
       backgroundPattern = BackgroundPattern.AURORA_WAVE,
       preferredFont = StyleFontChoice.OUTFIT_ROUNDED, iconFrameCorner = 16.dp,
+      motionPersonality = MotionPersonality.FLUID_ORGANIC,
     ),
     StyleTokens(
       id = "liquid_chrome", name = "Liquid Chrome", category = "Glass & Depth",
@@ -470,6 +528,7 @@ object InterfaceStyleRegistry {
       borderWidth = 1.5.dp, cardElevation = 6.dp, glowStrength = 0.25f,
       surfaceTreatment = SurfaceTreatment.CHROME_METALLIC,
       preferredFont = StyleFontChoice.SPACE_GROTESK, iconFrameCorner = 14.dp,
+      motionPersonality = MotionPersonality.SNAPPY_TACTILE,
     ),
     StyleTokens(
       id = "luxury_minimal", name = "Luxury Minimal", category = "Editorial",
@@ -478,6 +537,7 @@ object InterfaceStyleRegistry {
       borderWidth = 0.8.dp, cardElevation = 0.dp, cardPadding = 22.dp, elementSpacing = 16.dp,
       preferredFont = StyleFontChoice.PLAYFAIR_SERIF, uppercaseHeaders = true,
       iconFrameCorner = 4.dp, iconFrameFilled = false,
+      motionPersonality = MotionPersonality.EDITORIAL_GRACEFUL,
     ),
     StyleTokens(
       id = "art_deco", name = "Art Deco", category = "Editorial",
@@ -487,6 +547,7 @@ object InterfaceStyleRegistry {
       backgroundPattern = BackgroundPattern.ART_DECO_FRAMES,
       preferredFont = StyleFontChoice.PLAYFAIR_SERIF, uppercaseHeaders = true,
       showDecorativeAccentBar = true, iconFrameCorner = 0.dp, iconFrameFilled = false,
+      motionPersonality = MotionPersonality.EDITORIAL_GRACEFUL,
     ),
     StyleTokens(
       id = "scandinavian_calm", name = "Scandinavian Calm", category = "Minimal",
@@ -494,6 +555,7 @@ object InterfaceStyleRegistry {
       cardCornerRadius = 16.dp, buttonCornerRadius = 14.dp, inputCornerRadius = 14.dp,
       borderWidth = 0.6.dp, cardElevation = 0.dp, cardPadding = 20.dp, elementSpacing = 14.dp,
       preferredFont = StyleFontChoice.DM_SANS, iconFrameCorner = 12.dp,
+      motionPersonality = MotionPersonality.EDITORIAL_GRACEFUL,
     ),
   )
 

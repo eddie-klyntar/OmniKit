@@ -220,8 +220,36 @@ class DomainEnginesUnitTest {
     assertEquals(8, com.example.features.WhatWeBelieve.principles.size)
     assertTrue(com.example.features.TechStackRegistry.categories.size >= 5)
     assertTrue(com.example.features.LicensesRegistry.entries.isNotEmpty())
-    val v1 = com.example.features.ChangelogRegistry.releases.first()
-    assertEquals("1.0", v1.versionName)
-    assertEquals("2026-11-27", v1.releaseDate)
+
+    val releases = com.example.features.ChangelogRegistry.releases
+    assertEquals(2, releases.size)
+    assertEquals("2.1", releases[0].versionName)
+    assertEquals("2026-11-28", releases[0].releaseDate)
+    assertEquals("1.0", releases[1].versionName)
+    assertEquals("2026-11-27", releases[1].releaseDate)
+  }
+
+  @Test
+  fun motionModesPersonalitiesAndHapticsAreValid() {
+    val modes = com.example.core.design.AnimationIntensity.entries
+    assertEquals(
+      listOf(
+        com.example.core.design.AnimationIntensity.FULL,
+        com.example.core.design.AnimationIntensity.BALANCED,
+        com.example.core.design.AnimationIntensity.REDUCED,
+        com.example.core.design.AnimationIntensity.MINIMAL,
+      ),
+      modes,
+    )
+    assertEquals(
+      com.example.core.design.AnimationIntensity.FULL,
+      com.example.core.design.AnimationIntensity.fromSerialized("EXPRESSIVE"),
+    )
+    assertEquals(
+      com.example.core.design.AnimationIntensity.BALANCED,
+      com.example.core.design.AnimationIntensity.fromSerialized("unknown_value"),
+    )
+    assertEquals(3, com.example.core.design.HapticIntensity.entries.size)
+    assertTrue(InterfaceStyleRegistry.styles.all { it.motionPersonality.label.isNotBlank() })
   }
 }

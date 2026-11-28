@@ -8,6 +8,7 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -33,7 +34,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
@@ -55,16 +59,17 @@ class MainActivity : ComponentActivity() {
       val vm: MainViewModel = viewModel(factory = MainViewModel.Factory(applicationContext, container))
       val prefs by vm.prefs.collectAsStateWithLifecycle()
       var showSplash by remember { mutableStateOf(true) }
+      val animIntensity = prefs.appearance.animationIntensity
 
       OmniKitTheme(config = prefs.appearance) {
         Box(Modifier.fillMaxSize()) {
           OmniKitNavHost(vm = vm)
           AnimatedVisibility(
             visible = showSplash,
-            exit = fadeOut(tween(180)),
+            exit = fadeOut(tween(if (animIntensity == AnimationIntensity.MINIMAL) 0 else 160)),
           ) {
             OmniSplashOverlay(
-              reducedMotion = prefs.appearance.animationIntensity == AnimationIntensity.REDUCED,
+              instantOrReduced = animIntensity == AnimationIntensity.REDUCED || animIntensity == AnimationIntensity.MINIMAL,
               onFinished = { showSplash = false },
             )
           }
@@ -76,21 +81,22 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 private fun OmniSplashOverlay(
-  reducedMotion: Boolean,
+  instantOrReduced: Boolean,
   onFinished: () -> Unit,
 ) {
-  val progress = remember { Animatable(if (reducedMotion) 1f else 0.72f) }
+  val progress = remember { Animatable(if (instantOrReduced) 1f else 0.72f) }
   LaunchedEffect(Unit) {
-    if (!reducedMotion) {
-      progress.animateTo(1f, tween(durationMillis = 380))
+    if (!instantOrReduced) {
+      progress.animateTo(1f, tween(durationMillis = 360))
     }
     onFinished()
   }
 
+  val cs = MaterialTheme.colorScheme
   Box(
     modifier = Modifier
       .fillMaxSize()
-      .background(MaterialTheme.colorScheme.background)
+      .background(cs.background)
       .testTag("splash_overlay"),
     contentAlignment = Alignment.Center,
   ) {
@@ -103,30 +109,50 @@ private fun OmniSplashOverlay(
         .alpha(progress.value),
     ) {
       Box(
-        modifier = Modifier
-          .size(96.dp)
-          .clip(RoundedCornerShape(26.dp))
-          .background(Color(0xFF1D1A4F)),
+        modifier = Modifier.size(124.dp),
         contentAlignment = Alignment.Center,
       ) {
-        Image(
-          painter = painterResource(id = R.drawable.ic_launcher_art_clean),
-          contentDescription = "OmniKit Brand Logo",
-          modifier = Modifier.size(76.dp),
-        )
+        Canvas(modifier = Modifier.matchParentSize()) {
+          drawCircle(
+            brush = Brush.radialGradient(
+              listOf(cs.primary.copy(alpha = 0.22f), Color.Transparent),
+            ),
+            radius = size.minDimension * 0.52f,
+          )
+          drawArc(
+            color = cs.primary.copy(alpha = 0.65f),
+            startAngle = -90f,
+            sweepAngle = 360f * progress.value,
+            useCenter = false,
+            style = Stroke(width = 3.dp.toPx(), cap = StrokeCap.Round),
+          )
+        }
+        Box(
+          modifier = Modifier
+            .size(94.dp)
+            .clip(RoundedCornerShape(26.dp))
+            .background(Color(0xFF1D1A4F)),
+          contentAlignment = Alignment.Center,
+        ) {
+          Image(
+            painter = painterResource(id = R.drawable.ic_launcher_art_clean),
+            contentDescription = "OmniKit Brand Logo",
+            modifier = Modifier.size(76.dp),
+          )
+        }
       }
       Spacer(Modifier.height(18.dp))
       Text(
         text = OmniBrandIdentity.APP_NAME,
         style = MaterialTheme.typography.headlineLarge,
         fontWeight = FontWeight.ExtraBold,
-        color = MaterialTheme.colorScheme.primary,
+        color = cs.primary,
       )
       Spacer(Modifier.height(6.dp))
       Text(
         text = OmniBrandIdentity.TAGLINE,
         style = MaterialTheme.typography.titleSmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        color = cs.onSurfaceVariant,
       )
       Spacer(Modifier.height(20.dp))
       TextButton(

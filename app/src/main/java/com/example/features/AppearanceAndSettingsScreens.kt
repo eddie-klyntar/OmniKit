@@ -20,13 +20,17 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowDownward
 import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.RestartAlt
+import androidx.compose.material.icons.filled.SearchOff
 import androidx.compose.material.icons.filled.Style
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.FilterChip
@@ -40,13 +44,13 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -58,16 +62,24 @@ import com.example.core.data.DashboardSection
 import com.example.core.design.AnimationIntensity
 import com.example.core.design.ColorThemeRegistry
 import com.example.core.design.DensityMode
+import com.example.core.design.DonutSlice
+import com.example.core.design.HapticIntensity
 import com.example.core.design.InterfaceStyleRegistry
 import com.example.core.design.LocalIsDarkTheme
 import com.example.core.design.OmniButton
 import com.example.core.design.OmniCard
+import com.example.core.design.OmniDonutChart
+import com.example.core.design.OmniEmptyState
 import com.example.core.design.OmniIconFrame
 import com.example.core.design.OmniKitTheme
 import com.example.core.design.OmniOutlinedButton
 import com.example.core.design.OmniSectionHeader
+import com.example.core.design.OmniSegmentedControl
+import com.example.core.design.OmniTextStyles
 import com.example.core.design.StyleFontChoice
 import com.example.core.design.ThemeMode
+import com.example.core.design.rememberOmniFeedback
+import kotlin.math.roundToInt
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -81,19 +93,22 @@ fun InterfaceStyleGalleryScreen(vm: MainViewModel) {
   val filtered = remember(query, selectedCat) {
     InterfaceStyleRegistry.styles.filter { s ->
       (selectedCat == "All" || s.category == selectedCat) &&
-        (query.isBlank() || s.name.contains(query, ignoreCase = true) || s.description.contains(query, ignoreCase = true))
+        (query.isBlank() || s.name.contains(query, ignoreCase = true) || s.description.contains(query, ignoreCase = true) || s.motionPersonality.label.contains(query, ignoreCase = true))
     }
   }
 
   LazyColumn(
-    modifier = Modifier.fillMaxSize().padding(16.dp),
+    modifier = Modifier
+      .fillMaxSize()
+      .padding(16.dp)
+      .testTag("style_list"),
     verticalArrangement = Arrangement.spacedBy(12.dp),
   ) {
     item {
       OmniCard {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
           Column(modifier = Modifier.weight(1f)) {
-            Text("50 Independent Interface Styles", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            Text("${InterfaceStyleRegistry.styles.size} Independent Interface Styles", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
             Text("Current Style: ${InterfaceStyleRegistry.findById(currentStyleId).name} (Theme remains ${ColorThemeRegistry.findById(prefs.appearance.themeId).name})", style = MaterialTheme.typography.bodySmall)
           }
           IconButton(onClick = { vm.updateAppearance { it.copy(styleId = "material_you", fontOverride = null, cornerOverrideDp = null) } }) {
@@ -104,7 +119,7 @@ fun InterfaceStyleGalleryScreen(vm: MainViewModel) {
         OutlinedTextField(
           value = query,
           onValueChange = { query = it },
-          label = { Text("Search 50 interface styles...") },
+          label = { Text("Search interface styles or motion personalities...") },
           singleLine = true,
           modifier = Modifier.fillMaxWidth().testTag("style_search_input"),
         )
@@ -117,36 +132,62 @@ fun InterfaceStyleGalleryScreen(vm: MainViewModel) {
       }
     }
 
-    items(filtered, key = { it.id }) { style ->
-      val selected = style.id == currentStyleId
-      OmniKitTheme(config = prefs.appearance.copy(styleId = style.id, fontOverride = null, cornerOverrideDp = null)) {
-        OmniCard(
-          onClick = { vm.updateAppearance { it.copy(styleId = style.id) } },
-          modifier = Modifier.testTag("style_item_${style.id}"),
-        ) {
-          Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
-              OmniIconFrame(icon = Icons.Default.Style, contentDescription = style.name)
-              Spacer(Modifier.width(10.dp))
-              Column {
-                Text(style.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                Text("${style.category} • ${style.surfaceTreatment.name.lowercase().replace('_', ' ')}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+    if (filtered.isEmpty()) {
+      item {
+        OmniEmptyState(
+          icon = Icons.Default.SearchOff,
+          title = "No Matching Styles",
+          subtitle = "Reset your filter or search query to explore all 50 Interface Styles.",
+          actionLabel = "Show All Styles",
+          onAction = {
+            query = ""
+            selectedCat = "All"
+          },
+        )
+      }
+    } else {
+      items(filtered, key = { it.id }) { style ->
+        val selected = style.id == currentStyleId
+        OmniKitTheme(config = prefs.appearance.copy(styleId = style.id, fontOverride = null, cornerOverrideDp = null)) {
+          OmniCard(
+            onClick = { vm.updateAppearance { it.copy(styleId = style.id) } },
+            modifier = Modifier.testTag("style_item_${style.id}"),
+          ) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+              Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
+                OmniIconFrame(icon = Icons.Default.Style, contentDescription = style.name)
+                Spacer(Modifier.width(10.dp))
+                Column {
+                  Text(style.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                  Text(
+                    "${style.category} • ${style.surfaceTreatment.name.lowercase().replace('_', ' ')}",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.primary,
+                  )
+                }
+              }
+              if (selected) {
+                Icon(Icons.Default.CheckCircle, contentDescription = "Active style", tint = MaterialTheme.colorScheme.primary)
               }
             }
-            if (selected) {
-              Icon(Icons.Default.CheckCircle, contentDescription = "Active style", tint = MaterialTheme.colorScheme.primary)
-            }
-          }
-          Spacer(Modifier.height(6.dp))
-          Text(style.description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-          Spacer(Modifier.height(8.dp))
-          Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            Text(
-              "Radius ${style.cardCornerRadius.value.toInt()}dp • Border ${style.borderWidth.value}dp",
-              style = MaterialTheme.typography.labelSmall,
-            )
-            OmniButton(onClick = { vm.updateAppearance { it.copy(styleId = style.id) } }) {
-              Text(if (selected) "Applied" else "Apply")
+            Spacer(Modifier.height(6.dp))
+            Text(style.description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Spacer(Modifier.height(8.dp))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+              Column {
+                Text(
+                  "Radius ${style.cardCornerRadius.value.toInt()}dp • Border ${style.borderWidth.value}dp",
+                  style = OmniTextStyles.tabularBody(MaterialTheme.typography.labelSmall),
+                )
+                Text(
+                  "Motion: ${style.motionPersonality.label}",
+                  style = MaterialTheme.typography.labelSmall,
+                  color = MaterialTheme.colorScheme.tertiary,
+                )
+              }
+              OmniButton(onClick = { vm.updateAppearance { it.copy(styleId = style.id) } }) {
+                Text(if (selected) "Applied" else "Apply")
+              }
             }
           }
         }
@@ -173,7 +214,10 @@ fun ColorThemeGalleryScreen(vm: MainViewModel) {
   }
 
   LazyColumn(
-    modifier = Modifier.fillMaxSize().padding(16.dp),
+    modifier = Modifier
+      .fillMaxSize()
+      .padding(16.dp)
+      .testTag("theme_list"),
     verticalArrangement = Arrangement.spacedBy(12.dp),
   ) {
     item {
@@ -278,16 +322,61 @@ fun AppearancePlaygroundScreen(
   val app = prefs.appearance
   val currentStyle = InterfaceStyleRegistry.findById(app.styleId)
   val currentTheme = ColorThemeRegistry.findById(app.themeId)
+  var previewTab by remember { mutableIntStateOf(0) }
+  var previewInput by remember { mutableStateOf("OmniKit 2.1") }
+  val feedback = rememberOmniFeedback()
 
   Column(
     modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
     verticalArrangement = Arrangement.spacedBy(12.dp),
   ) {
-    OmniCard {
-      OmniSectionHeader("Style × Theme Live Preview")
-      Spacer(Modifier.height(6.dp))
-      Text("Style: ${currentStyle.name}  •  Theme: ${currentTheme.name}", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
-      Spacer(Modifier.height(8.dp))
+    OmniCard(accentColor = MaterialTheme.colorScheme.primary) {
+      OmniSectionHeader(
+        title = "Live Interactive Preview",
+        subtitle = "${currentStyle.name} (${currentStyle.motionPersonality.label}) × ${currentTheme.name}",
+      )
+      Spacer(Modifier.height(10.dp))
+      OmniSegmentedControl(
+        options = listOf(0, 1, 2),
+        selected = previewTab,
+        onSelect = { previewTab = it },
+        labelFor = { idx -> listOf("Components", "Chart", "Input")[idx] },
+      )
+      Spacer(Modifier.height(10.dp))
+      when (previewTab) {
+        0 -> {
+          Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OmniButton(onClick = { feedback.performSuccess() }, modifier = Modifier.weight(1f)) {
+              Text("Primary Action")
+            }
+            OmniOutlinedButton(onClick = { feedback.performTap() }, modifier = Modifier.weight(1f)) {
+              Text("Secondary")
+            }
+          }
+        }
+        1 -> {
+          OmniDonutChart(
+            slices = listOf(
+              DonutSlice("Calculators", 35.0, MaterialTheme.colorScheme.primary, "35%"),
+              DonutSlice("Studio", 40.0, MaterialTheme.colorScheme.secondary, "40%"),
+              DonutSlice("System", 25.0, MaterialTheme.colorScheme.tertiary, "25%"),
+            ),
+            centerTitle = "102",
+            centerSubtitle = "Tools",
+            ringSize = 112.dp,
+          )
+        }
+        else -> {
+          OutlinedTextField(
+            value = previewInput,
+            onValueChange = { previewInput = it },
+            label = { Text("Sample Outlined Field") },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth(),
+          )
+        }
+      }
+      Spacer(Modifier.height(10.dp))
       Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         OmniButton(onClick = onOpenStyles, modifier = Modifier.weight(1f).testTag("open_styles_gallery")) {
           Icon(Icons.Default.Style, contentDescription = null)
@@ -301,14 +390,24 @@ fun AppearancePlaygroundScreen(
         }
       }
       Spacer(Modifier.height(8.dp))
-      OmniOutlinedButton(
-        onClick = {
-          val randStyle = InterfaceStyleRegistry.styles.random().id
-          val randTheme = ColorThemeRegistry.themes.random().id
-          vm.updateAppearance { it.copy(styleId = randStyle, themeId = randTheme, useDynamicColor = false) }
-        },
-        modifier = Modifier.fillMaxWidth(),
-      ) { Text("Surprise Me (Random Style × Theme)") }
+      Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        OmniOutlinedButton(
+          onClick = {
+            val randStyle = InterfaceStyleRegistry.styles.random().id
+            val randTheme = ColorThemeRegistry.themes.random().id
+            vm.updateAppearance { it.copy(styleId = randStyle, themeId = randTheme, useDynamicColor = false) }
+          },
+          modifier = Modifier.weight(1f),
+        ) { Text("Surprise Me") }
+        OmniOutlinedButton(
+          onClick = { vm.resetAppearanceDefaults() },
+          modifier = Modifier.weight(1f).testTag("playground_reset_appearance"),
+        ) {
+          Icon(Icons.Default.RestartAlt, contentDescription = null, modifier = Modifier.size(16.dp))
+          Spacer(Modifier.width(4.dp))
+          Text("Restore")
+        }
+      }
     }
 
     OmniCard {
@@ -330,7 +429,7 @@ fun AppearancePlaygroundScreen(
         }
       }
       Spacer(Modifier.height(8.dp))
-      Text("Text Scale: ${"%.2f".format(app.fontScale)}×")
+      Text("Text Scale: ${"%.2f".format(app.fontScale)}×", style = OmniTextStyles.tabularBody(MaterialTheme.typography.bodyMedium))
       Slider(
         value = app.fontScale,
         onValueChange = { s -> vm.updateAppearance { it.copy(fontScale = s) } },
@@ -350,7 +449,7 @@ fun AppearancePlaygroundScreen(
     }
 
     OmniCard {
-      OmniSectionHeader("Density & Motion")
+      OmniSectionHeader("Density, Motion & Tactile Feedback")
       Spacer(Modifier.height(6.dp))
       Text("Layout Density", style = MaterialTheme.typography.labelLarge)
       FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -359,10 +458,15 @@ fun AppearancePlaygroundScreen(
         }
       }
       Spacer(Modifier.height(6.dp))
-      Text("Animation Intensity", style = MaterialTheme.typography.labelLarge)
+      Text("Animation Intensity (${app.animationIntensity.summary})", style = MaterialTheme.typography.labelLarge)
       FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         AnimationIntensity.entries.forEach { a ->
-          FilterChip(selected = app.animationIntensity == a, onClick = { vm.updateAppearance { it.copy(animationIntensity = a) } }, label = { Text(a.label) })
+          FilterChip(
+            selected = app.animationIntensity == a,
+            onClick = { vm.updateAppearance { it.copy(animationIntensity = a) } },
+            label = { Text(a.label) },
+            modifier = Modifier.testTag("motion_mode_${a.name}"),
+          )
         }
       }
       Spacer(Modifier.height(6.dp))
@@ -370,9 +474,28 @@ fun AppearancePlaygroundScreen(
         Text("Haptic Touch Feedback")
         Switch(checked = app.hapticsEnabled, onCheckedChange = { h -> vm.updateAppearance { it.copy(hapticsEnabled = h) } })
       }
+      if (app.hapticsEnabled) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+          HapticIntensity.entries.forEach { h ->
+            FilterChip(
+              selected = app.hapticIntensity == h,
+              onClick = { vm.updateAppearance { it.copy(hapticIntensity = h) } },
+              label = { Text("${h.label} Haptics") },
+            )
+          }
+        }
+      }
       Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-        Text("UI Sound Feedback")
+        Text("Subtle UI Sound Ticks")
         Switch(checked = app.soundFeedbackEnabled, onCheckedChange = { s -> vm.updateAppearance { it.copy(soundFeedbackEnabled = s) } })
+      }
+      if (app.soundFeedbackEnabled) {
+        Text("UI Sound Volume: ${app.soundVolumePercent}%", style = OmniTextStyles.tabularBody(MaterialTheme.typography.bodySmall))
+        Slider(
+          value = app.soundVolumePercent.toFloat(),
+          onValueChange = { v -> vm.updateAppearance { it.copy(soundVolumePercent = v.roundToInt()) } },
+          valueRange = 5f..100f,
+        )
       }
       Spacer(Modifier.height(8.dp))
       OmniOutlinedButton(onClick = onOpenDashboardCustomize, modifier = Modifier.fillMaxWidth()) {
@@ -395,10 +518,19 @@ fun DashboardCustomizeScreen(vm: MainViewModel) {
     item {
       OmniCard {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-          Text("Dashboard Section Order", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+          Text("Dashboard Layout Options", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
           TextButton(onClick = { vm.restoreDefaultLayout() }) { Text("Restore Defaults") }
         }
-        Spacer(Modifier.height(6.dp))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+          Column(modifier = Modifier.weight(1f)) {
+            Text("Compact Category Cards (3-column grid)", style = MaterialTheme.typography.bodyMedium)
+            Text("Shows tighter category cards without multi-line descriptions.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+          }
+          Switch(checked = prefs.dashboardGridCompact, onCheckedChange = { vm.setDashboardGridCompact(it) })
+        }
+        Spacer(Modifier.height(8.dp))
+        Text("Dashboard Section Order", style = MaterialTheme.typography.labelLarge)
+        Spacer(Modifier.height(4.dp))
         prefs.dashboardSectionOrder.forEach { secId ->
           val sec = DashboardSection.entries.firstOrNull { it.id == secId } ?: return@forEach
           Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
@@ -433,7 +565,7 @@ fun DashboardCustomizeScreen(vm: MainViewModel) {
     item {
       OmniCard {
         OmniSectionHeader("Quick Shortcuts & Hidden Tools")
-        Text("Tap switches to pin up to 8 shortcuts or hide individual tools.", style = MaterialTheme.typography.bodySmall)
+        Text("Tap actions to pin up to 8 shortcuts or hide individual tools.", style = MaterialTheme.typography.bodySmall)
       }
     }
 
@@ -458,6 +590,7 @@ fun DashboardCustomizeScreen(vm: MainViewModel) {
   }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun AppSettingsScreen(
   vm: MainViewModel,
@@ -466,31 +599,108 @@ fun AppSettingsScreen(
   onOpenOnboarding: () -> Unit = {},
 ) {
   val prefs by vm.prefs.collectAsStateWithLifecycle()
+  val app = prefs.appearance
+  val style = InterfaceStyleRegistry.findById(app.styleId)
+  val theme = ColorThemeRegistry.findById(app.themeId)
 
   Column(
     modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
     verticalArrangement = Arrangement.spacedBy(12.dp),
   ) {
+    // 1. Appearance & Workspace
     OmniCard {
-      OmniSectionHeader("Appearance & Workspace")
+      OmniSectionHeader("Appearance & Workspace", "${style.name} • ${theme.name} • ${app.densityMode.label}")
       Spacer(Modifier.height(8.dp))
       OmniButton(onClick = onOpenAppearance, modifier = Modifier.fillMaxWidth().testTag("settings_open_appearance")) {
         Text("Style, Theme & Layout Playground")
       }
       Spacer(Modifier.height(8.dp))
-      OmniOutlinedButton(onClick = onOpenAbout, modifier = Modifier.fillMaxWidth().testTag("settings_open_about")) {
-        Text("About OmniKit & Project Information Centre")
-      }
-      Spacer(Modifier.height(8.dp))
-      OmniOutlinedButton(onClick = onOpenOnboarding, modifier = Modifier.fillMaxWidth().testTag("settings_open_onboarding")) {
-        Text("OmniKit Brand Tour & Onboarding")
+      Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        OmniOutlinedButton(onClick = onOpenOnboarding, modifier = Modifier.weight(1f).testTag("settings_open_onboarding")) {
+          Text("Brand Tour")
+        }
+        OmniOutlinedButton(onClick = { vm.resetAppearanceDefaults() }, modifier = Modifier.weight(1f).testTag("settings_reset_appearance")) {
+          Text("Reset Style")
+        }
       }
     }
 
+    // 2. Motion & Tactile Feedback
     OmniCard {
-      OmniSectionHeader("Local History & Data Controls")
+      OmniSectionHeader("Motion & Tactile Feedback", app.animationIntensity.summary)
+      Spacer(Modifier.height(8.dp))
+      Text("Accessibility Motion Mode", style = MaterialTheme.typography.labelLarge)
+      FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        AnimationIntensity.entries.forEach { mode ->
+          FilterChip(
+            selected = app.animationIntensity == mode,
+            onClick = { vm.updateAppearance { it.copy(animationIntensity = mode) } },
+            label = { Text(mode.label) },
+            modifier = Modifier.testTag("settings_motion_${mode.name}"),
+          )
+        }
+      }
       Spacer(Modifier.height(6.dp))
-      Text("Search entries: ${prefs.searchHistory.size} • Recent tools: ${prefs.recentIds.size}", style = MaterialTheme.typography.bodySmall)
+      Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+        Text("Haptic Feedback")
+        Switch(checked = app.hapticsEnabled, onCheckedChange = { h -> vm.updateAppearance { it.copy(hapticsEnabled = h) } })
+      }
+      Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+        Text("Subtle UI Sound Ticks")
+        Switch(checked = app.soundFeedbackEnabled, onCheckedChange = { s -> vm.updateAppearance { it.copy(soundFeedbackEnabled = s) } })
+      }
+    }
+
+    // 3. General Tool & Format Defaults
+    OmniCard {
+      OmniSectionHeader("General Tool & Format Defaults")
+      Spacer(Modifier.height(8.dp))
+      Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+        Text("Use 24-Hour Time by Default")
+        Switch(checked = prefs.defaultUse24HourClock, onCheckedChange = { vm.setDefaultUse24HourClock(it) })
+      }
+      Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+        Text("Prefer Metric System (SI Units)")
+        Switch(checked = prefs.defaultUnitMetric, onCheckedChange = { vm.setDefaultUnitMetric(it) })
+      }
+      Spacer(Modifier.height(6.dp))
+      Text("Default Decimal Precision: ${prefs.defaultDecimalPlaces} places", style = OmniTextStyles.tabularBody(MaterialTheme.typography.labelLarge))
+      FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        listOf(2, 3, 4, 6).forEach { dp ->
+          FilterChip(
+            selected = prefs.defaultDecimalPlaces == dp,
+            onClick = { vm.setDefaultDecimalPlaces(dp) },
+            label = { Text("$dp dec") },
+          )
+        }
+      }
+      Spacer(Modifier.height(6.dp))
+      Text("Preferred Home Currency", style = MaterialTheme.typography.labelLarge)
+      FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        listOf("USD", "EUR", "GBP", "INR", "JPY", "AUD").forEach { code ->
+          FilterChip(
+            selected = prefs.defaultCurrencyCode == code,
+            onClick = { vm.setDefaultCurrencyCode(code) },
+            label = { Text(code) },
+          )
+        }
+      }
+      if (prefs.dismissedHintToolIds.isNotEmpty()) {
+        Spacer(Modifier.height(6.dp))
+        TextButton(onClick = { vm.resetToolHints() }) {
+          Text("Show Dismissed Tool Tips Again (${prefs.dismissedHintToolIds.size})")
+        }
+      }
+    }
+
+    // 4. Local History & Privacy Controls
+    OmniCard {
+      OmniSectionHeader("Local History & Privacy Controls")
+      Spacer(Modifier.height(6.dp))
+      Text(
+        "Search entries: ${prefs.searchHistory.size} • Recent tools: ${prefs.recentIds.size}",
+        style = OmniTextStyles.tabularBody(MaterialTheme.typography.bodySmall),
+      )
       Spacer(Modifier.height(8.dp))
       Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         OmniOutlinedButton(onClick = { vm.clearSearchHistory() }, modifier = Modifier.weight(1f)) {
@@ -504,19 +714,27 @@ fun AppSettingsScreen(
       OmniOutlinedButton(onClick = { vm.clearUsageHistory() }, modifier = Modifier.fillMaxWidth()) {
         Text("Clear Recent & Usage History")
       }
-    }
-
-    OmniCard {
-      OmniSectionHeader("Permissions & Offline Privacy")
-      Spacer(Modifier.height(6.dp))
+      Spacer(Modifier.height(10.dp))
       Text(
         "• Camera: Optional — used only when opening Torch or QR/Barcode Scanner.\n" +
           "• Microphone: Optional — used only while Sound Level Detector is open.\n" +
           "• Notifications: Optional — alerts when timers finish.\n" +
           "• Storage: Uses Android Photo Picker & Storage Access Framework — zero broad storage access.\n" +
-          "• Network: Used only if you explicitly tap Refresh Live Rates in Currency Converter.",
+          "• Network: Used only if you explicitly tap Refresh Live Rates in Currency Converter (open.er-api.com).",
         style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
       )
+    }
+
+    // 5. About & Information Centre
+    OmniCard {
+      OmniSectionHeader("Project Information & About", "Version ${BuildConfig.VERSION_NAME} (Build ${BuildConfig.VERSION_CODE})")
+      Spacer(Modifier.height(8.dp))
+      OmniOutlinedButton(onClick = onOpenAbout, modifier = Modifier.fillMaxWidth().testTag("settings_open_about")) {
+        Icon(Icons.Default.Info, contentDescription = null, modifier = Modifier.size(18.dp))
+        Spacer(Modifier.width(6.dp))
+        Text("About OmniKit & Project Information Centre")
+      }
     }
   }
 }

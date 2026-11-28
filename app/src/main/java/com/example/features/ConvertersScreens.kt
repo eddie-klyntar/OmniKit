@@ -1,5 +1,6 @@
 package com.example.features
 
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -20,7 +21,6 @@ import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.SwapVert
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenuBox
@@ -35,11 +35,13 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -48,12 +50,22 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.core.data.CurrencyCatalog
 import com.example.core.data.CurrencyInfo
 import com.example.core.data.RateSource
+import com.example.core.design.BarDatum
 import com.example.core.design.LocalSemanticColors
+import com.example.core.design.MotionPreset
+import com.example.core.design.OmniAnimatedResultText
+import com.example.core.design.OmniBannerCard
+import com.example.core.design.OmniBannerKind
+import com.example.core.design.OmniBarChart
 import com.example.core.design.OmniButton
 import com.example.core.design.OmniCard
 import com.example.core.design.OmniCopyRow
+import com.example.core.design.OmniLoadingCard
 import com.example.core.design.OmniOutlinedButton
 import com.example.core.design.OmniSectionHeader
+import com.example.core.design.OmniTextStyles
+import com.example.core.design.OmniToolHintBanner
+import com.example.core.design.rememberOmniMotion
 import com.example.domain.CalculatorEngine
 import com.example.domain.ProductUnit
 import com.example.domain.UnitCategory
@@ -70,6 +82,14 @@ fun UnitConverterScreen() {
   var toUnit by remember(category) { mutableStateOf(units.getOrElse(1) { units.first() }) }
   var inputText by remember { mutableStateOf("1") }
   var favPairs by remember { mutableStateOf(setOf("m->ft", "c->f", "kg->lb")) }
+
+  var swapCount by remember { mutableIntStateOf(0) }
+  val motion = rememberOmniMotion()
+  val swapRotation by animateFloatAsState(
+    targetValue = if (motion.isReduced) 0f else swapCount * 180f,
+    animationSpec = motion.tweenSpec(MotionPreset.STANDARD),
+    label = "unit_swap_rot",
+  )
 
   val num = inputText.toDoubleOrNull()
   val converted = remember(num, fromUnit, toUnit) {
@@ -101,8 +121,13 @@ fun UnitConverterScreen() {
           val tmp = fromUnit
           fromUnit = toUnit
           toUnit = tmp
+          swapCount++
         }) {
-          Icon(Icons.Default.SwapVert, contentDescription = "Swap units")
+          Icon(
+            Icons.Default.SwapVert,
+            contentDescription = "Swap units",
+            modifier = Modifier.rotate(swapRotation),
+          )
         }
       }
       UnitDropdown("To", units, toUnit) { toUnit = it }
@@ -111,11 +136,9 @@ fun UnitConverterScreen() {
     if (converted != null) {
       OmniCard {
         Text("Converted Value", style = MaterialTheme.typography.labelMedium)
-        Text(
-          "${CalculatorEngine.formatNumber(converted, 8)} ${toUnit.symbol}",
-          style = MaterialTheme.typography.headlineMedium,
-          color = MaterialTheme.colorScheme.primary,
-          fontWeight = FontWeight.Bold,
+        OmniAnimatedResultText(
+          text = "${CalculatorEngine.formatNumber(converted, 8)} ${toUnit.symbol}",
+          style = OmniTextStyles.tabularDisplay(MaterialTheme.typography.headlineMedium),
         )
         Spacer(Modifier.height(8.dp))
         OmniCopyRow("${fromUnit.name} → ${toUnit.name}", "${CalculatorEngine.formatNumber(converted, 10)} ${toUnit.symbol}")
@@ -196,6 +219,16 @@ fun CurrencyConverterScreen(vm: MainViewModel) {
     modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
     verticalArrangement = Arrangement.spacedBy(12.dp),
   ) {
+    OmniToolHintBanner(
+      visible = "currency_converter" !in prefs.dismissedHintToolIds,
+      tip = "Works completely offline with built-in baseline or manual rates. Tap Refresh only when you choose to fetch live rates from open.er-api.com.",
+      onDismiss = { vm.dismissToolHint("currency_converter") },
+    )
+
+    if (isLoading) {
+      OmniLoadingCard("Fetching latest exchange rates from open.er-api.com...")
+    }
+
     OmniCard {
       Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
         Column(modifier = Modifier.weight(1f)) {
@@ -208,14 +241,10 @@ fun CurrencyConverterScreen(vm: MainViewModel) {
           Text("Rate Source: ${rateInfo.source.label}", color = badgeColor, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelLarge)
           Text("Last online sync: ${rateInfo.formattedTimestamp()}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        if (isLoading) {
-          CircularProgressIndicator(modifier = Modifier.padding(8.dp))
-        } else {
-          OmniOutlinedButton(onClick = { vm.refreshLiveRates() }) {
-            Icon(Icons.Default.Refresh, contentDescription = "Refresh live rates")
-            Spacer(Modifier.width(4.dp))
-            Text("Refresh")
-          }
+        OmniOutlinedButton(onClick = { vm.refreshLiveRates() }, enabled = !isLoading) {
+          Icon(Icons.Default.Refresh, contentDescription = "Refresh live rates")
+          Spacer(Modifier.width(4.dp))
+          Text(if (isLoading) "Syncing" else "Refresh")
         }
       }
       if (!statusMsg.isNullOrBlank()) {
@@ -406,13 +435,26 @@ fun UnitPriceComparatorScreen(vm: MainViewModel) {
     ProductEntryCard("Product A", qtyAStr, { qtyAStr = it }, unitA, { unitA = it }, priceAStr, { priceAStr = it }, curA, { curA = it })
     ProductEntryCard("Product B", qtyBStr, { qtyBStr = it }, unitB, { unitB = it }, priceBStr, { priceBStr = it }, curB, { curB = it })
 
-    OmniCard {
-      if (!comparison.compatible) {
-        Text(comparison.errorMessage ?: "Incompatible comparison", color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.SemiBold)
-      } else {
-        val sym = CurrencyCatalog.find(targetCurrency).symbol
-        Text("Cheapest: ${comparison.cheapestLabel}", style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
-        Text("${CalculatorEngine.formatNumber(comparison.percentCheaper, 2)}% cheaper (${sym}${CalculatorEngine.formatNumber(comparison.absoluteDiffInTargetCurrency, 2)} per ${comparison.normUnitLabel})", style = MaterialTheme.typography.bodyMedium)
+    if (!comparison.compatible) {
+      OmniBannerCard(
+        title = "Incompatible Dimensions",
+        message = comparison.errorMessage ?: "Incompatible comparison",
+        kind = OmniBannerKind.ERROR,
+      )
+    } else {
+      val sym = CurrencyCatalog.find(targetCurrency).symbol
+      OmniBannerCard(
+        title = "Best Value: ${comparison.cheapestLabel}",
+        message = "${CalculatorEngine.formatNumber(comparison.percentCheaper, 2)}% cheaper (${sym}${CalculatorEngine.formatNumber(comparison.absoluteDiffInTargetCurrency, 2)} saved per ${comparison.normUnitLabel})",
+        kind = OmniBannerKind.SUCCESS,
+      )
+      OmniCard {
+        OmniBarChart(
+          bars = listOf(
+            BarDatum("Product A", comparison.pricePerNormA, "$sym ${CalculatorEngine.formatNumber(comparison.pricePerNormA, 2)}", MaterialTheme.colorScheme.primary),
+            BarDatum("Product B", comparison.pricePerNormB, "$sym ${CalculatorEngine.formatNumber(comparison.pricePerNormB, 2)}", MaterialTheme.colorScheme.tertiary),
+          ),
+        )
         Spacer(Modifier.height(10.dp))
         OmniCopyRow("Product A per ${comparison.normUnitLabel}", "$sym ${CalculatorEngine.formatNumber(comparison.pricePerNormA, 2)}")
         Spacer(Modifier.height(6.dp))

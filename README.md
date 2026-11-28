@@ -8,16 +8,18 @@
 
 ---
 
-## Key Architecture & Design
+## Key Architecture & Design (V2.1)
 
 - **102 Built-in Functional Utilities across 12 Departments**:
   - Calculation & Mathematics (15), Conversion & Measurement (14), Financial Utilities (7), Text & Language Processing (18), Document Management (4), Image Studio (7), Colour & Design Studio (7), Random Generation (10), Productivity & Time Management (8), Sensors & Hardware (6), Encoding & Security (3), and QR & Barcode Utilities (3).
 - **Strictly Separated Customization (`Interface Style` × `Colour Theme`)**:
-  - **50 Distinct Interface Styles** (`InterfaceStyleRegistry`) modifying card corners, borders, elevation, hard brutalist shadows, liquid/frosted glass alpha, background canvas patterns, typography pairing, and density.
+  - **50 Distinct Interface Styles** (`InterfaceStyleRegistry`) with tailored `MotionPersonality` profiles, modifying card corners, borders, elevation, hard brutalist shadows, liquid/frosted glass alpha, background canvas patterns, typography pairing, and density.
   - **32 Built-in Colour Themes** (`ColorThemeRegistry`) including Pure OLED Black (`#000000`), High-Contrast Light/Dark, Solarized, Nord, Dracula, Gruvbox, Retro Terminal, Cyber Neon, and optional Android 12+ Material You Dynamic Color.
+  - **4 Selectable Motion Modes (`Full`, `Balanced`, `Reduced`, `Minimal`)**, live interactive Appearance Playground preview, **Haptic Intensity** (`Light`, `Medium`, `Strong`), optional subtle UI sound feedback, and adaptive `NavigationRail` support for tablets/foldables.
+  - **Visualizations & Tactile Components**: Custom Canvas progress rings, donut charts, animated bar charts, `OmniSegmentedControl`, `OmniBannerCard`, `OmniEmptyState`, dismissible per-tool hints, and tabular/monospace `OmniTextStyles`.
   - Persistent preferences via **Jetpack DataStore** and history/palettes/presets via **Room**.
 - **Expanded About & Project Information Centre**:
-  - Brand introduction, Creator profile (`cuntfucker`), 25 fictional project personas across 6 disciplines (explicitly labelled as fictional organizational personas), AI acknowledgements, Technology Stack with real Gradle dependency versions, What We Believe philosophy, Version 1.0 Changelog, Privacy & Permissions overview, and Open-Source Licences.
+  - Brand introduction, Creator profile (`cuntfucker`), 25 fictional project personas across 6 disciplines (explicitly labelled as fictional organizational personas), AI acknowledgements, Technology Stack with real Gradle dependency versions, What We Believe philosophy, structured Version History (V2.1 + V1.0), Privacy & Permissions overview, and Open-Source Licences.
 
 ---
 
@@ -26,11 +28,13 @@
 Use `gradle` directly in this environment (do not create `local.properties`):
 
 ```bash
-# Run unit & Robolectric UI tests
-gradle :app:testDebugUnitTest
+# Run unit & Robolectric UI tests (offline Robolectric mode)
+GRADLE_USER_HOME=/root/.gradle HOME=/home/appuser gradle :app:testDebugUnitTest \
+  -Drobolectric.offline=true \
+  -Drobolectric.dependency.dir=/home/appuser/.m2/repository/org/robolectric/android-all-instrumented/16-robolectric-13921718-i7
 
 # Build debug APK
-gradle :app:assembleDebug
+GRADLE_USER_HOME=/root/.gradle HOME=/home/appuser gradle :app:assembleDebug
 ```
 
 ---
@@ -49,7 +53,7 @@ Broad media permissions (`READ_EXTERNAL_STORAGE`, `READ_MEDIA_IMAGES`) are **nev
 
 ---
 
-## Platform & Release Notes (Version 1.0 — Build 1, 2026-11-27)
+## Platform & Release Notes (Version 2.1 — Build 2, 2026-11-28)
 
 - **AVIF Image Export**: Android `Bitmap.CompressFormat` does not provide universal native AVIF encoding across API 24+; JPEG, PNG, and WebP are encoded natively, and AVIF selection clearly explains this limitation.
 - **Legacy `.doc` Binary Files**: Modern `.docx`, `.pdf`, and `.txt`/`.csv`/`.md` files are parsed cleanly on-device. Binary OLE2 `.doc` uses best-effort text run extraction with clear fallback messaging.

@@ -157,6 +157,10 @@ class MainViewModel(
     viewModelScope.launch { container.prefsRepository.updateAppearance(transform) }
   }
 
+  fun resetAppearanceDefaults() {
+    viewModelScope.launch { container.prefsRepository.resetAppearanceDefaults() }
+  }
+
   fun toggleFavourite(toolId: String) {
     viewModelScope.launch { container.prefsRepository.toggleFavourite(toolId) }
   }
@@ -206,6 +210,34 @@ class MainViewModel(
 
   fun restoreDefaultLayout() {
     viewModelScope.launch { container.prefsRepository.restoreDefaultLayout() }
+  }
+
+  fun setDashboardGridCompact(compact: Boolean) {
+    viewModelScope.launch { container.prefsRepository.setDashboardGridCompact(compact) }
+  }
+
+  fun setDefaultUse24HourClock(use24: Boolean) {
+    viewModelScope.launch { container.prefsRepository.setDefaultUse24HourClock(use24) }
+  }
+
+  fun setDefaultDecimalPlaces(places: Int) {
+    viewModelScope.launch { container.prefsRepository.setDefaultDecimalPlaces(places) }
+  }
+
+  fun setDefaultUnitMetric(metric: Boolean) {
+    viewModelScope.launch { container.prefsRepository.setDefaultUnitMetric(metric) }
+  }
+
+  fun setDefaultCurrencyCode(code: String) {
+    viewModelScope.launch { container.prefsRepository.setDefaultCurrencyCode(code) }
+  }
+
+  fun dismissToolHint(toolId: String) {
+    viewModelScope.launch { container.prefsRepository.dismissToolHint(toolId) }
+  }
+
+  fun resetToolHints() {
+    viewModelScope.launch { container.prefsRepository.resetToolHints() }
   }
 
   fun setRulerPpi(ppi: Float) {

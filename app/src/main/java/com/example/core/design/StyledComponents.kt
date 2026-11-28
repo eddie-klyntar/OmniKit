@@ -4,11 +4,21 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.widget.Toast
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -28,6 +38,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.outlined.StarBorder
@@ -44,10 +55,16 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -55,15 +72,15 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.delay
 
 fun copyToClipboard(context: Context, label: String, text: String) {
   val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
@@ -73,11 +90,8 @@ fun copyToClipboard(context: Context, label: String, text: String) {
 
 @Composable
 fun rememberHapticTrigger(): () -> Unit {
-  val haptics = LocalHapticFeedback.current
-  val enabled = LocalAppearanceConfig.current.hapticsEnabled
-  return {
-    if (enabled) haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-  }
+  val feedback = rememberOmniFeedback()
+  return { feedback.performTap() }
 }
 
 @Composable
@@ -234,12 +248,21 @@ fun OmniCard(
   content: @Composable ColumnScope.() -> Unit,
 ) {
   val style = LocalStyleTokens.current
+  val motion = rememberOmniMotion()
+  val feedback = rememberOmniFeedback()
   val density = LocalAppearanceConfig.current.densityMode.scale
   val cs = MaterialTheme.colorScheme
   val sem = LocalSemanticColors.current
-  val triggerHaptic = rememberHapticTrigger()
   val shape = RoundedCornerShape(style.cardCornerRadius)
   val effectivePadding = padding ?: (style.cardPadding * density)
+
+  val interactionSource = remember { MutableInteractionSource() }
+  val isPressed by interactionSource.collectIsPressedAsState()
+  val pressScale by animateFloatAsState(
+    targetValue = if (onClick != null) motion.pressScaleTarget(isPressed) else 1f,
+    animationSpec = motion.springSpec(bouncy = false),
+    label = "card_press_scale",
+  )
 
   val containerColor = when (style.surfaceTreatment) {
     SurfaceTreatment.WIREFRAME_OUTLINE -> Color.Transparent
@@ -257,14 +280,19 @@ fun OmniCard(
     style.surfaceTreatment == SurfaceTreatment.HARD_BRUTALIST -> cs.onBackground
     style.surfaceTreatment == SurfaceTreatment.WIREFRAME_OUTLINE -> accentColor ?: cs.primary
     style.surfaceTreatment == SurfaceTreatment.TRANSLUCENT_GLASS ||
-      style.surfaceTreatment == SurfaceTreatment.LIQUID_REFRACTION -> Color.White.copy(alpha = 0.28f)
+      style.surfaceTreatment == SurfaceTreatment.LIQUID_REFRACTION -> Color.White.copy(alpha = 0.30f)
     style.surfaceTreatment == SurfaceTreatment.CHALK_MATTE -> cs.onSurface.copy(alpha = 0.4f)
     else -> sem.border
   }
 
   val borderStroke = if (style.borderWidth > 0.dp) BorderStroke(style.borderWidth, borderColor) else null
 
-  Box(modifier = modifier) {
+  Box(
+    modifier = modifier.graphicsLayer {
+      scaleX = pressScale
+      scaleY = pressScale
+    },
+  ) {
     if (style.hardShadowOffset > 0.dp) {
       Box(
         modifier = Modifier
@@ -275,8 +303,11 @@ fun OmniCard(
     }
 
     val clickableModifier = if (onClick != null) {
-      Modifier.clickable {
-        triggerHaptic()
+      Modifier.clickable(
+        interactionSource = interactionSource,
+        indication = androidx.compose.foundation.LocalIndication.current,
+      ) {
+        feedback.performTap()
         onClick()
       }
     } else {
@@ -301,25 +332,48 @@ fun OmniCard(
         .clip(shape)
         .then(clickableModifier)
         .drawBehind {
-          if (style.surfaceTreatment == SurfaceTreatment.CHROME_METALLIC) {
-            drawRect(
-              brush = Brush.linearGradient(
-                listOf(Color.White.copy(alpha = 0.14f), Color.Transparent, cs.primary.copy(alpha = 0.08f)),
-              ),
-            )
-          } else if (style.surfaceTreatment == SurfaceTreatment.LIQUID_REFRACTION) {
-            drawRect(
-              brush = Brush.linearGradient(
-                listOf(Color.White.copy(alpha = 0.20f), Color.Transparent),
-                start = Offset(0f, 0f),
-                end = Offset(size.width * 0.6f, size.height * 0.6f),
-              ),
-            )
-          } else if (style.surfaceTreatment == SurfaceTreatment.CHALK_MATTE) {
-            drawRoundRect(
-              color = cs.onSurface.copy(alpha = 0.25f),
-              style = Stroke(width = 2f, pathEffect = PathEffect.dashPathEffect(floatArrayOf(12f, 8f))),
-            )
+          when (style.surfaceTreatment) {
+            SurfaceTreatment.CHROME_METALLIC -> {
+              drawRect(
+                brush = Brush.linearGradient(
+                  listOf(Color.White.copy(alpha = 0.16f), Color.Transparent, cs.primary.copy(alpha = 0.09f)),
+                ),
+              )
+            }
+            SurfaceTreatment.LIQUID_REFRACTION,
+            SurfaceTreatment.TRANSLUCENT_GLASS -> {
+              drawRect(
+                brush = Brush.linearGradient(
+                  listOf(Color.White.copy(alpha = 0.22f), Color.Transparent),
+                  start = Offset(0f, 0f),
+                  end = Offset(size.width * 0.65f, size.height * 0.65f),
+                ),
+              )
+            }
+            SurfaceTreatment.NEUMORPHIC_RAISED,
+            SurfaceTreatment.INFLATED_CLAY -> {
+              drawRect(
+                brush = Brush.verticalGradient(
+                  listOf(Color.White.copy(alpha = 0.14f), Color.Transparent, Color.Black.copy(alpha = 0.06f)),
+                ),
+              )
+            }
+            SurfaceTreatment.GRADIENT_GLOW -> {
+              drawRect(
+                brush = Brush.radialGradient(
+                  colors = listOf((accentColor ?: cs.primary).copy(alpha = 0.12f), Color.Transparent),
+                  center = Offset(size.width * 0.85f, 0f),
+                  radius = size.maxDimension * 0.65f,
+                ),
+              )
+            }
+            SurfaceTreatment.CHALK_MATTE -> {
+              drawRoundRect(
+                color = cs.onSurface.copy(alpha = 0.25f),
+                style = Stroke(width = 2f, pathEffect = PathEffect.dashPathEffect(floatArrayOf(12f, 8f))),
+              )
+            }
+            else -> Unit
           }
         },
       shape = shape,
@@ -356,8 +410,17 @@ fun OmniButton(
   content: @Composable RowScope.() -> Unit,
 ) {
   val style = LocalStyleTokens.current
+  val motion = rememberOmniMotion()
+  val feedback = rememberOmniFeedback()
   val cs = MaterialTheme.colorScheme
-  val triggerHaptic = rememberHapticTrigger()
+  val interactionSource = remember { MutableInteractionSource() }
+  val isPressed by interactionSource.collectIsPressedAsState()
+  val pressScale by animateFloatAsState(
+    targetValue = if (enabled) motion.pressScaleTarget(isPressed) else 1f,
+    animationSpec = motion.springSpec(bouncy = false),
+    label = "btn_press_scale",
+  )
+
   val shape = RoundedCornerShape(if (style.capsuleButtons) 50.dp else style.buttonCornerRadius)
   val border = if (style.surfaceTreatment == SurfaceTreatment.HARD_BRUTALIST) {
     BorderStroke(2.dp, cs.onBackground)
@@ -369,19 +432,25 @@ fun OmniButton(
 
   Button(
     onClick = {
-      triggerHaptic()
+      feedback.performTap()
       onClick()
     },
-    modifier = modifier.then(
-      if (style.hardShadowOffset > 0.dp) {
-        Modifier.drawBehind {
-          val o = (style.hardShadowOffset * 0.7f).toPx()
-          drawRect(cs.onBackground, topLeft = Offset(o, o), size = size)
-        }
-      } else {
-        Modifier
-      },
-    ),
+    interactionSource = interactionSource,
+    modifier = modifier
+      .graphicsLayer {
+        scaleX = pressScale
+        scaleY = pressScale
+      }
+      .then(
+        if (style.hardShadowOffset > 0.dp) {
+          Modifier.drawBehind {
+            val o = (style.hardShadowOffset * 0.7f).toPx()
+            drawRect(cs.onBackground, topLeft = Offset(o, o), size = size)
+          }
+        } else {
+          Modifier
+        },
+      ),
     enabled = enabled,
     shape = shape,
     border = border,
@@ -402,15 +471,28 @@ fun OmniOutlinedButton(
   content: @Composable RowScope.() -> Unit,
 ) {
   val style = LocalStyleTokens.current
+  val motion = rememberOmniMotion()
+  val feedback = rememberOmniFeedback()
   val cs = MaterialTheme.colorScheme
-  val triggerHaptic = rememberHapticTrigger()
+  val interactionSource = remember { MutableInteractionSource() }
+  val isPressed by interactionSource.collectIsPressedAsState()
+  val pressScale by animateFloatAsState(
+    targetValue = if (enabled) motion.pressScaleTarget(isPressed) else 1f,
+    animationSpec = motion.springSpec(bouncy = false),
+    label = "outlined_btn_press_scale",
+  )
+
   val shape = RoundedCornerShape(if (style.capsuleButtons) 50.dp else style.buttonCornerRadius)
   OutlinedButton(
     onClick = {
-      triggerHaptic()
+      feedback.performTap()
       onClick()
     },
-    modifier = modifier,
+    interactionSource = interactionSource,
+    modifier = modifier.graphicsLayer {
+      scaleX = pressScale
+      scaleY = pressScale
+    },
     enabled = enabled,
     shape = shape,
     border = BorderStroke(maxOf(1.dp, style.borderWidth), cs.primary.copy(alpha = 0.75f)),
@@ -489,27 +571,64 @@ fun OmniCopyRow(
   label: String,
   value: String,
   modifier: Modifier = Modifier,
+  isMonospace: Boolean = false,
 ) {
   val context = LocalContext.current
+  val feedback = rememberOmniFeedback()
+  val sem = LocalSemanticColors.current
+  val cs = MaterialTheme.colorScheme
+  var copied by remember(value) { mutableStateOf(false) }
+
+  LaunchedEffect(copied) {
+    if (copied) {
+      delay(1500L)
+      copied = false
+    }
+  }
+
+  val tintColor by animateColorAsState(
+    targetValue = if (copied) sem.success else cs.primary,
+    label = "copy_row_tint",
+  )
+
   Row(
     modifier = modifier
       .fillMaxWidth()
       .clip(RoundedCornerShape(LocalStyleTokens.current.inputCornerRadius))
-      .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f))
+      .background(cs.surfaceVariant.copy(alpha = 0.55f))
       .padding(horizontal = 12.dp, vertical = 10.dp),
     verticalAlignment = Alignment.CenterVertically,
     horizontalArrangement = Arrangement.SpaceBetween,
   ) {
     Column(modifier = Modifier.weight(1f)) {
-      Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+      Text(label, style = MaterialTheme.typography.labelSmall, color = cs.onSurfaceVariant)
       Spacer(Modifier.height(2.dp))
-      Text(value, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface)
+      Text(
+        text = value,
+        style = if (isMonospace) OmniTextStyles.monoCode(MaterialTheme.typography.bodyMedium)
+        else OmniTextStyles.tabularBody(MaterialTheme.typography.bodyMedium),
+        color = cs.onSurface,
+      )
     }
     IconButton(
-      onClick = { copyToClipboard(context, label, value) },
+      onClick = {
+        feedback.performSuccess()
+        copyToClipboard(context, label, value)
+        copied = true
+      },
       modifier = Modifier.testTag("copy_${label.lowercase().replace(' ', '_')}"),
     ) {
-      Icon(Icons.Default.ContentCopy, contentDescription = "Copy $label", tint = MaterialTheme.colorScheme.primary)
+      AnimatedContent(
+        targetState = copied,
+        transitionSpec = { (fadeIn() + scaleIn(initialScale = 0.8f)).togetherWith(fadeOut() + scaleOut(targetScale = 0.8f)) },
+        label = "copy_check_icon",
+      ) { isCopied ->
+        Icon(
+          imageVector = if (isCopied) Icons.Default.Check else Icons.Default.ContentCopy,
+          contentDescription = if (isCopied) "$label copied" else "Copy $label",
+          tint = tintColor,
+        )
+      }
     }
   }
 }
@@ -525,7 +644,15 @@ fun OmniToolScaffold(
   content: @Composable (PaddingValues) -> Unit,
 ) {
   val style = LocalStyleTokens.current
+  val motion = rememberOmniMotion()
+  val feedback = rememberOmniFeedback()
   val cs = MaterialTheme.colorScheme
+  val favScale by animateFloatAsState(
+    targetValue = if (isFavourite == true && !motion.isReduced) 1.15f else 1f,
+    animationSpec = motion.springSpec(bouncy = true),
+    label = "fav_star_scale",
+  )
+
   OmniScreenBackground {
     Scaffold(
       containerColor = Color.Transparent,
@@ -542,7 +669,10 @@ fun OmniToolScaffold(
           },
           navigationIcon = {
             IconButton(
-              onClick = onBack,
+              onClick = {
+                feedback.performTap()
+                onBack()
+              },
               modifier = Modifier.testTag("nav_back_button"),
             ) {
               Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
@@ -552,13 +682,17 @@ fun OmniToolScaffold(
             actions()
             if (isFavourite != null && onToggleFavourite != null) {
               IconButton(
-                onClick = onToggleFavourite,
+                onClick = {
+                  feedback.performSuccess()
+                  onToggleFavourite()
+                },
                 modifier = Modifier.testTag("toggle_favourite_button"),
               ) {
                 Icon(
                   imageVector = if (isFavourite) Icons.Filled.Star else Icons.Outlined.StarBorder,
                   contentDescription = if (isFavourite) "Remove from favourites" else "Add to favourites",
                   tint = if (isFavourite) cs.primary else cs.onSurfaceVariant,
+                  modifier = Modifier.scale(favScale),
                 )
               }
             }

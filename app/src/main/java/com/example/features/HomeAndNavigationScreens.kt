@@ -1,5 +1,6 @@
 package com.example.features
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -10,19 +11,26 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Build
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.SearchOff
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.Style
@@ -33,6 +41,8 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationRail
+import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -46,8 +56,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -66,16 +80,21 @@ import com.example.core.design.InterfaceStyleRegistry
 import com.example.core.design.LocalStyleTokens
 import com.example.core.design.OmniButton
 import com.example.core.design.OmniCard
+import com.example.core.design.OmniEmptyState
 import com.example.core.design.OmniIconFrame
 import com.example.core.design.OmniOutlinedButton
 import com.example.core.design.OmniScreenBackground
 import com.example.core.design.OmniSectionHeader
+import com.example.core.design.OmniTextStyles
 import com.example.core.design.OmniToolScaffold
+import com.example.core.design.rememberOmniFeedback
+import com.example.core.design.rememberOmniMotion
 
 @Composable
 fun OmniKitNavHost(vm: MainViewModel) {
   val navController = rememberNavController()
   val prefs by vm.prefs.collectAsStateWithLifecycle()
+  val motion = rememberOmniMotion()
 
   fun openTool(toolId: String) {
     vm.recordToolOpened(toolId)
@@ -85,6 +104,10 @@ fun OmniKitNavHost(vm: MainViewModel) {
   NavHost(
     navController = navController,
     startDestination = "home",
+    enterTransition = { motion.navEnterTransition(isPop = false) },
+    exitTransition = { motion.navExitTransition(isPop = false) },
+    popEnterTransition = { motion.navEnterTransition(isPop = true) },
+    popExitTransition = { motion.navExitTransition(isPop = true) },
   ) {
     composable("home") {
       HomeDashboardScreen(
@@ -103,7 +126,7 @@ fun OmniKitNavHost(vm: MainViewModel) {
 
     composable("search") {
       OmniToolScaffold(
-        title = "Search All 102 Tools",
+        title = "Search All ${ToolRegistry.tools.size} Tools",
         onBack = { navController.popBackStack() },
       ) { pad ->
         Box(Modifier.fillMaxSize().padding(pad).navigationBarsPadding()) {
@@ -142,7 +165,7 @@ fun OmniKitNavHost(vm: MainViewModel) {
     }
 
     composable("styles") {
-      OmniToolScaffold(title = "Interface Styles (50)", onBack = { navController.popBackStack() }) { pad ->
+      OmniToolScaffold(title = "Interface Styles (${InterfaceStyleRegistry.styles.size})", onBack = { navController.popBackStack() }) { pad ->
         Box(Modifier.fillMaxSize().padding(pad).navigationBarsPadding()) {
           InterfaceStyleGalleryScreen(vm = vm)
         }
@@ -150,7 +173,7 @@ fun OmniKitNavHost(vm: MainViewModel) {
     }
 
     composable("themes") {
-      OmniToolScaffold(title = "Colour Themes (32)", onBack = { navController.popBackStack() }) { pad ->
+      OmniToolScaffold(title = "Colour Themes (${ColorThemeRegistry.themes.size})", onBack = { navController.popBackStack() }) { pad ->
         Box(Modifier.fillMaxSize().padding(pad).navigationBarsPadding()) {
           ColorThemeGalleryScreen(vm = vm)
         }
@@ -374,7 +397,7 @@ private fun RenderToolScreen(toolId: String, vm: MainViewModel) {
     "qr_barcode_scanner" -> QrBarcodeScannerScreen()
     "hash_checksum" -> HashChecksumScreen()
 
-    // Developer, Stats, Shopping & Media (Additional 50)
+    // Developer, Stats, Shopping & Media
     "json_formatter" -> JsonFormatterScreen()
     "xml_formatter" -> XmlFormatterScreen()
     "csv_viewer" -> CsvViewerScreen()
@@ -440,195 +463,277 @@ fun HomeDashboardScreen(
   }
 
   OmniScreenBackground {
-    Scaffold(
-      containerColor = Color.Transparent,
-      contentWindowInsets = WindowInsets(0, 0, 0, 0),
-      topBar = {
-        TopAppBar(
-          title = {
-            Column {
-              Text(
-                text = if (style.uppercaseHeaders) "OMNIKIT" else OmniBrandIdentity.APP_NAME,
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold,
-              )
-              Text(
-                "${OmniBrandIdentity.TAGLINE} • ${ToolRegistry.tools.size} tools",
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-              )
-            }
-          },
-          actions = {
-            IconButton(onClick = onOpenSearch, modifier = Modifier.testTag("home_search_icon")) {
-              Icon(Icons.Default.Search, contentDescription = "Search tools")
-            }
-            IconButton(onClick = onOpenAppearance, modifier = Modifier.testTag("home_appearance_icon")) {
-              Icon(Icons.Default.Palette, contentDescription = "Appearance")
-            }
-            IconButton(onClick = onOpenSettings, modifier = Modifier.testTag("home_settings_icon")) {
-              Icon(Icons.Default.Settings, contentDescription = "Settings")
-            }
-            IconButton(onClick = onOpenAbout, modifier = Modifier.testTag("home_about_icon")) {
-              Icon(Icons.Default.Info, contentDescription = "About")
-            }
-          },
-          colors = TopAppBarDefaults.topAppBarColors(
+    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+      val useNavRail = maxWidth >= 840.dp
+      val columns = when {
+        maxWidth >= 1000.dp -> if (prefs.dashboardGridCompact) 4 else 3
+        maxWidth >= 700.dp -> if (prefs.dashboardGridCompact) 3 else 2
+        else -> if (prefs.dashboardGridCompact) 3 else 2
+      }
+
+      Row(modifier = Modifier.fillMaxSize()) {
+        if (useNavRail) {
+          NavigationRail(
+            modifier = Modifier.fillMaxHeight(),
             containerColor = MaterialTheme.colorScheme.surface.copy(alpha = if (style.surfaceAlpha < 1f) 0.85f else 1f),
-          ),
-        )
-      },
-    ) { pad ->
-      BoxWithConstraints(
-        modifier = Modifier
-          .fillMaxSize()
-          .padding(pad)
-          .navigationBarsPadding(),
-      ) {
-        val columns = when {
-          maxWidth >= 840.dp -> 3
-          maxWidth >= 560.dp -> 2
-          else -> 2
+          ) {
+            Spacer(Modifier.height(12.dp))
+            NavigationRailItem(selected = true, onClick = {}, icon = { Icon(Icons.Default.Home, contentDescription = "Home") }, label = { Text("Kit") })
+            NavigationRailItem(selected = false, onClick = onOpenSearch, icon = { Icon(Icons.Default.Search, contentDescription = "Search") }, label = { Text("Search") })
+            NavigationRailItem(selected = false, onClick = onOpenAppearance, icon = { Icon(Icons.Default.Palette, contentDescription = "Appearance") }, label = { Text("Design") })
+            NavigationRailItem(selected = false, onClick = onOpenSettings, icon = { Icon(Icons.Default.Settings, contentDescription = "Settings") }, label = { Text("Settings") })
+            NavigationRailItem(selected = false, onClick = onOpenAbout, icon = { Icon(Icons.Default.Info, contentDescription = "About") }, label = { Text("About") })
+          }
         }
 
-        LazyColumn(
-          modifier = Modifier.fillMaxSize(),
-          contentPadding = PaddingValues(16.dp),
-          verticalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
-          if (!prefs.onboardingDismissed) {
-            item(key = "home_welcome_banner") {
-              OmniCard(
-                accentColor = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.testTag("home_onboarding_card"),
-              ) {
-                Text(
-                  "Welcome to OmniKit",
-                  style = MaterialTheme.typography.titleMedium,
-                  fontWeight = FontWeight.Bold,
-                  color = MaterialTheme.colorScheme.primary,
-                )
-                Spacer(Modifier.height(4.dp))
-                Text(
-                  "${OmniBrandIdentity.TAGLINE} Explore 102 everyday utilities, 50 interface styles, and 32 colour themes.",
-                  style = MaterialTheme.typography.bodySmall,
-                )
-                Spacer(Modifier.height(8.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                  OmniButton(onClick = onOpenOnboarding, modifier = Modifier.testTag("home_onboarding_tour")) {
-                    Text("Take Tour")
-                  }
-                  OmniOutlinedButton(
-                    onClick = { vm.setOnboardingDismissed(true) },
-                    modifier = Modifier.testTag("home_onboarding_dismiss"),
-                  ) {
-                    Text("Dismiss")
-                  }
-                }
-              }
-            }
-          }
-
-          item {
-            OmniCard(
-              onClick = onOpenSearch,
-              modifier = Modifier.testTag("home_search_bar"),
-            ) {
-              Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Icon(Icons.Default.Search, contentDescription = "Search", tint = MaterialTheme.colorScheme.primary)
-                Text(
-                  "Search 102 calculators, converters, generators...",
-                  style = MaterialTheme.typography.bodyMedium,
-                  color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-              }
-            }
-          }
-
-          item {
-            OmniCard(accentColor = MaterialTheme.colorScheme.tertiary) {
-              Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Column(modifier = Modifier.weight(1f)) {
-                  Text("Style × Theme", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
-                  Text("${style.name} • ${currentTheme.name}", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                  OmniOutlinedButton(onClick = onOpenStyles, modifier = Modifier.testTag("home_styles_button")) {
-                    Icon(Icons.Default.Style, contentDescription = null)
-                    Spacer(Modifier.width(4.dp))
-                    Text("Styles")
-                  }
-                  OmniButton(onClick = onOpenThemes, modifier = Modifier.testTag("home_themes_button")) {
-                    Icon(Icons.Default.Tune, contentDescription = null)
-                    Spacer(Modifier.width(4.dp))
-                    Text("Themes")
-                  }
-                }
-              }
-            }
-          }
-
-          prefs.dashboardSectionOrder.forEach { secId ->
-            when (secId) {
-              DashboardSection.QUICK_SHORTCUTS.id -> if (quickShortcuts.isNotEmpty()) {
-                item(key = "sec_quick") {
-                  HorizontalToolStrip("Quick Shortcuts", quickShortcuts, onOpenTool)
-                }
-              }
-              DashboardSection.FAVOURITES.id -> if (favourites.isNotEmpty()) {
-                item(key = "sec_fav") {
-                  HorizontalToolStrip("Favourite Tools", favourites, onOpenTool)
-                }
-              }
-              DashboardSection.RECENT.id -> if (recents.isNotEmpty()) {
-                item(key = "sec_recent") {
-                  HorizontalToolStrip("Recently Used", recents, onOpenTool)
-                }
-              }
-              DashboardSection.FREQUENT.id -> if (frequent.isNotEmpty()) {
-                item(key = "sec_freq") {
-                  HorizontalToolStrip("Frequently Used", frequent, onOpenTool)
-                }
-              }
-              DashboardSection.SUGGESTED.id -> if (suggested.isNotEmpty()) {
-                item(key = "sec_sugg") {
-                  HorizontalToolStrip("Suggested Tools", suggested, onOpenTool)
-                }
-              }
-              DashboardSection.CATEGORIES.id -> {
-                item(key = "sec_cat_hdr") {
-                  OmniSectionHeader(
-                    title = "Tool Categories",
-                    subtitle = "${categories.size} categories • ${visibleTools.size} active tools",
-                    action = {
-                      TextButton(onClick = onOpenAppearance) { Text("Customize") }
-                    },
+        Scaffold(
+          modifier = Modifier.weight(1f),
+          containerColor = Color.Transparent,
+          contentWindowInsets = WindowInsets(0, 0, 0, 0),
+          topBar = {
+            TopAppBar(
+              title = {
+                Column {
+                  Text(
+                    text = if (style.uppercaseHeaders) "OMNIKIT" else OmniBrandIdentity.APP_NAME,
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold,
+                  )
+                  Text(
+                    "${OmniBrandIdentity.TAGLINE} • ${ToolRegistry.tools.size} tools",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                   )
                 }
-                val chunked = categories.chunked(columns)
-                items(chunked.size, key = { "cat_row_$it" }) { rowIdx ->
-                  Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                  ) {
-                    chunked[rowIdx].forEach { cat ->
-                      val count = visibleTools.count { it.category == cat }
-                      OmniCard(
-                        onClick = { onOpenCategory(cat.id) },
-                        modifier = Modifier.weight(1f).testTag("category_card_${cat.id}"),
-                      ) {
-                        OmniIconFrame(icon = cat.icon, contentDescription = cat.title)
-                        Spacer(Modifier.height(10.dp))
-                        Text(cat.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text(cat.subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                        Spacer(Modifier.height(6.dp))
-                        Text("$count tools", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
-                      }
+              },
+              actions = {
+                IconButton(onClick = onOpenSearch, modifier = Modifier.testTag("home_search_icon")) {
+                  Icon(Icons.Default.Search, contentDescription = "Search tools")
+                }
+                IconButton(onClick = onOpenAppearance, modifier = Modifier.testTag("home_appearance_icon")) {
+                  Icon(Icons.Default.Palette, contentDescription = "Appearance")
+                }
+                IconButton(onClick = onOpenSettings, modifier = Modifier.testTag("home_settings_icon")) {
+                  Icon(Icons.Default.Settings, contentDescription = "Settings")
+                }
+                IconButton(onClick = onOpenAbout, modifier = Modifier.testTag("home_about_icon")) {
+                  Icon(Icons.Default.Info, contentDescription = "About")
+                }
+              },
+              colors = TopAppBarDefaults.topAppBarColors(
+                containerColor = MaterialTheme.colorScheme.surface.copy(alpha = if (style.surfaceAlpha < 1f) 0.85f else 1f),
+              ),
+            )
+          },
+        ) { pad ->
+          LazyColumn(
+            modifier = Modifier
+              .fillMaxSize()
+              .padding(pad)
+              .navigationBarsPadding(),
+            contentPadding = PaddingValues(16.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+          ) {
+            if (!prefs.onboardingDismissed) {
+              item(key = "home_welcome_banner") {
+                OmniCard(
+                  accentColor = MaterialTheme.colorScheme.primary,
+                  modifier = Modifier.testTag("home_onboarding_card"),
+                ) {
+                  Text(
+                    "Welcome to OmniKit",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.primary,
+                  )
+                  Spacer(Modifier.height(4.dp))
+                  Text(
+                    "${OmniBrandIdentity.TAGLINE} Explore ${ToolRegistry.tools.size} everyday utilities, ${InterfaceStyleRegistry.styles.size} interface styles, and ${ColorThemeRegistry.themes.size} colour themes.",
+                    style = MaterialTheme.typography.bodySmall,
+                  )
+                  Spacer(Modifier.height(10.dp))
+                  Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OmniButton(onClick = onOpenOnboarding, modifier = Modifier.testTag("home_onboarding_tour")) {
+                      Text("Take Tour")
                     }
-                    repeat(columns - chunked[rowIdx].size) {
-                      Spacer(Modifier.weight(1f))
+                    OmniOutlinedButton(
+                      onClick = { vm.setOnboardingDismissed(true) },
+                      modifier = Modifier.testTag("home_onboarding_dismiss"),
+                    ) {
+                      Text("Dismiss")
+                    }
+                  }
+                }
+              }
+            }
+
+            item(key = "home_search_card") {
+              OmniCard(
+                onClick = onOpenSearch,
+                modifier = Modifier.testTag("home_search_bar"),
+              ) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                  Icon(Icons.Default.Search, contentDescription = "Search", tint = MaterialTheme.colorScheme.primary)
+                  Text(
+                    "Search ${ToolRegistry.tools.size} calculators, converters, generators...",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.weight(1f),
+                  )
+                  Box(
+                    modifier = Modifier
+                      .clip(RoundedCornerShape(8.dp))
+                      .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f))
+                      .padding(horizontal = 8.dp, vertical = 3.dp),
+                  ) {
+                    Text(
+                      "${ToolRegistry.tools.size}",
+                      style = OmniTextStyles.tabularBody(MaterialTheme.typography.labelSmall),
+                      color = MaterialTheme.colorScheme.primary,
+                      fontWeight = FontWeight.Bold,
+                    )
+                  }
+                }
+              }
+            }
+
+            item(key = "home_bento_summary") {
+              Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                DashboardMetricBento(
+                  value = "${visibleTools.size}",
+                  label = "Active Tools",
+                  modifier = Modifier.weight(1f),
+                  onClick = onOpenSearch,
+                )
+                DashboardMetricBento(
+                  value = "${favourites.size}",
+                  label = "Favourites",
+                  modifier = Modifier.weight(1f),
+                  onClick = onOpenAppearance,
+                )
+                DashboardMetricBento(
+                  value = "${InterfaceStyleRegistry.styles.size}×${ColorThemeRegistry.themes.size}",
+                  label = "Style Engine",
+                  modifier = Modifier.weight(1f),
+                  onClick = onOpenAppearance,
+                )
+              }
+            }
+
+            item(key = "home_style_theme_card") {
+              OmniCard(accentColor = MaterialTheme.colorScheme.tertiary) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                  Column(modifier = Modifier.weight(1f)) {
+                    Text("Style × Theme", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                    Text("${style.name} • ${currentTheme.name}", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+                    Text(
+                      "${style.motionPersonality.label} • ${prefs.appearance.animationIntensity.label}",
+                      style = MaterialTheme.typography.labelSmall,
+                      color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                  }
+                  Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    OmniOutlinedButton(onClick = onOpenStyles, modifier = Modifier.testTag("home_styles_button")) {
+                      Icon(Icons.Default.Style, contentDescription = null, modifier = Modifier.size(16.dp))
+                      Spacer(Modifier.width(4.dp))
+                      Text("Styles")
+                    }
+                    OmniButton(onClick = onOpenThemes, modifier = Modifier.testTag("home_themes_button")) {
+                      Icon(Icons.Default.Tune, contentDescription = null, modifier = Modifier.size(16.dp))
+                      Spacer(Modifier.width(4.dp))
+                      Text("Themes")
+                    }
+                  }
+                }
+              }
+            }
+
+            prefs.dashboardSectionOrder.forEach { secId ->
+              when (secId) {
+                DashboardSection.QUICK_SHORTCUTS.id -> if (quickShortcuts.isNotEmpty()) {
+                  item(key = "sec_quick") {
+                    HorizontalToolStrip("Quick Shortcuts", quickShortcuts, onOpenTool)
+                  }
+                }
+                DashboardSection.FAVOURITES.id -> {
+                  item(key = "sec_fav") {
+                    if (favourites.isNotEmpty()) {
+                      HorizontalToolStrip("Favourite Tools", favourites, onOpenTool)
+                    } else {
+                      OmniEmptyState(
+                        icon = Icons.Outlined.StarBorder,
+                        title = "No Favourites Pinned",
+                        subtitle = "Open any utility and tap the star icon in the top bar to pin it here.",
+                      )
+                    }
+                  }
+                }
+                DashboardSection.RECENT.id -> if (recents.isNotEmpty()) {
+                  item(key = "sec_recent") {
+                    HorizontalToolStrip("Recently Used", recents, onOpenTool)
+                  }
+                }
+                DashboardSection.FREQUENT.id -> if (frequent.isNotEmpty()) {
+                  item(key = "sec_freq") {
+                    HorizontalToolStrip("Frequently Used", frequent, onOpenTool)
+                  }
+                }
+                DashboardSection.SUGGESTED.id -> if (suggested.isNotEmpty()) {
+                  item(key = "sec_sugg") {
+                    HorizontalToolStrip("Suggested Tools", suggested, onOpenTool)
+                  }
+                }
+                DashboardSection.CATEGORIES.id -> {
+                  item(key = "sec_cat_hdr") {
+                    OmniSectionHeader(
+                      title = "Tool Categories",
+                      subtitle = "${categories.size} categories • ${visibleTools.size} active tools",
+                      action = {
+                        TextButton(onClick = onOpenAppearance) { Text("Customize") }
+                      },
+                    )
+                  }
+                  if (categories.isEmpty()) {
+                    item(key = "sec_cat_empty") {
+                      OmniEmptyState(
+                        icon = Icons.Default.Build,
+                        title = "All Categories Hidden",
+                        subtitle = "Your dashboard layout currently hides every category.",
+                        actionLabel = "Restore Default Layout",
+                        onAction = { vm.restoreDefaultLayout() },
+                      )
+                    }
+                  } else {
+                    val chunked = categories.chunked(columns)
+                    items(chunked.size, key = { "cat_row_$it" }) { rowIdx ->
+                      Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                      ) {
+                        chunked[rowIdx].forEach { cat ->
+                          val count = visibleTools.count { it.category == cat }
+                          OmniCard(
+                            onClick = { onOpenCategory(cat.id) },
+                            modifier = Modifier.weight(1f).testTag("category_card_${cat.id}"),
+                          ) {
+                            OmniIconFrame(icon = cat.icon, contentDescription = cat.title)
+                            Spacer(Modifier.height(10.dp))
+                            Text(cat.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            if (!prefs.dashboardGridCompact) {
+                              Text(cat.subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                              Spacer(Modifier.height(6.dp))
+                            } else {
+                              Spacer(Modifier.height(4.dp))
+                            }
+                            Text("$count tools", style = OmniTextStyles.tabularBody(MaterialTheme.typography.labelSmall), color = MaterialTheme.colorScheme.primary)
+                          }
+                        }
+                        repeat(columns - chunked[rowIdx].size) {
+                          Spacer(Modifier.weight(1f))
+                        }
+                      }
                     }
                   }
                 }
@@ -638,6 +743,34 @@ fun HomeDashboardScreen(
         }
       }
     }
+  }
+}
+
+@Composable
+private fun DashboardMetricBento(
+  value: String,
+  label: String,
+  modifier: Modifier = Modifier,
+  onClick: () -> Unit,
+) {
+  OmniCard(
+    onClick = onClick,
+    modifier = modifier,
+    padding = 12.dp,
+  ) {
+    Text(
+      text = value,
+      style = OmniTextStyles.tabularTitle(MaterialTheme.typography.titleMedium),
+      color = MaterialTheme.colorScheme.primary,
+      maxLines = 1,
+    )
+    Text(
+      text = label,
+      style = MaterialTheme.typography.labelSmall,
+      color = MaterialTheme.colorScheme.onSurfaceVariant,
+      maxLines = 1,
+      overflow = TextOverflow.Ellipsis,
+    )
   }
 }
 
@@ -683,14 +816,27 @@ fun CategoryToolsScreen(
     contentPadding = PaddingValues(16.dp),
     verticalArrangement = Arrangement.spacedBy(10.dp),
   ) {
-    items(tools, key = { it.id }) { tool ->
-      val isFav = tool.id in prefs.favouriteIds
-      ToolListRowCard(
-        tool = tool,
-        isFav = isFav,
-        onClick = { onOpenTool(tool.id) },
-        onToggleFav = { vm.toggleFavourite(tool.id) },
-      )
+    if (tools.isEmpty()) {
+      item {
+        OmniEmptyState(
+          icon = category.icon,
+          title = "No Active Tools in ${category.title}",
+          subtitle = "Tools in this category are currently hidden in your dashboard settings.",
+          actionLabel = "Restore Defaults",
+          onAction = { vm.restoreDefaultLayout() },
+        )
+      }
+    } else {
+      items(tools, key = { it.id }) { tool ->
+        val isFav = tool.id in prefs.favouriteIds
+        ToolListRowCard(
+          tool = tool,
+          highlightQuery = "",
+          isFav = isFav,
+          onClick = { onOpenTool(tool.id) },
+          onToggleFav = { vm.toggleFavourite(tool.id) },
+        )
+      }
     }
   }
 }
@@ -703,12 +849,18 @@ fun SearchToolsScreen(
 ) {
   val prefs by vm.prefs.collectAsStateWithLifecycle()
   var query by remember { mutableStateOf("") }
-  val results = remember(query, prefs.hiddenToolIds, prefs.hiddenCategoryIds) {
-    ToolRegistry.search(query, prefs.hiddenToolIds, prefs.hiddenCategoryIds)
+  var selectedCategoryId by remember { mutableStateOf<String?>(null) }
+
+  val quickSuggestions = remember { listOf("percentage", "pdf", "base64", "emi", "qr", "compass", "json") }
+
+  val results = remember(query, selectedCategoryId, prefs.hiddenToolIds, prefs.hiddenCategoryIds) {
+    ToolRegistry.search(query, prefs.hiddenToolIds, prefs.hiddenCategoryIds).filter {
+      selectedCategoryId == null || it.category.id == selectedCategoryId
+    }
   }
 
   LazyColumn(
-    modifier = Modifier.fillMaxSize(),
+    modifier = Modifier.fillMaxSize().testTag("search_results_list"),
     contentPadding = PaddingValues(16.dp),
     verticalArrangement = Arrangement.spacedBy(10.dp),
   ) {
@@ -718,37 +870,114 @@ fun SearchToolsScreen(
         onValueChange = { query = it },
         label = { Text("Search tools, formulas, aliases (e.g., %, base64, pdf)...") },
         leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+        trailingIcon = {
+          if (query.isNotEmpty()) {
+            IconButton(onClick = { query = "" }) {
+              Icon(Icons.Default.Close, contentDescription = "Clear search")
+            }
+          }
+        },
         singleLine = true,
         modifier = Modifier.fillMaxWidth().testTag("search_tools_input"),
       )
     }
 
-    if (query.isBlank() && prefs.searchHistory.isNotEmpty()) {
+    item {
+      LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        item {
+          FilterChip(
+            selected = selectedCategoryId == null,
+            onClick = { selectedCategoryId = null },
+            label = { Text("All") },
+          )
+        }
+        items(ToolCategory.entries) { cat ->
+          FilterChip(
+            selected = selectedCategoryId == cat.id,
+            onClick = { selectedCategoryId = if (selectedCategoryId == cat.id) null else cat.id },
+            label = { Text(cat.title) },
+          )
+        }
+      }
+    }
+
+    if (query.isBlank()) {
       item {
         OmniCard {
-          Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            Text("Recent Searches", style = MaterialTheme.typography.labelLarge)
-            TextButton(onClick = { vm.clearSearchHistory() }) { Text("Clear") }
-          }
-          FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            prefs.searchHistory.forEach { term ->
+          Text("Quick Search Suggestions", style = MaterialTheme.typography.labelLarge)
+          Spacer(Modifier.height(6.dp))
+          FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            quickSuggestions.forEach { term ->
               FilterChip(selected = false, onClick = { query = term }, label = { Text(term) })
+            }
+          }
+          if (prefs.searchHistory.isNotEmpty()) {
+            Spacer(Modifier.height(10.dp))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+              Text("Recent Searches", style = MaterialTheme.typography.labelLarge)
+              TextButton(onClick = { vm.clearSearchHistory() }) { Text("Clear") }
+            }
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+              prefs.searchHistory.forEach { term ->
+                FilterChip(selected = false, onClick = { query = term }, label = { Text(term) })
+              }
             }
           }
         }
       }
     }
 
-    items(results, key = { it.id }) { tool ->
-      val isFav = tool.id in prefs.favouriteIds
-      ToolListRowCard(
-        tool = tool,
-        isFav = isFav,
-        onClick = {
-          if (query.isNotBlank()) vm.addSearchHistory(query)
-          onOpenTool(tool.id)
-        },
-        onToggleFav = { vm.toggleFavourite(tool.id) },
+    item {
+      Text(
+        text = "${results.size} matching utilities",
+        style = OmniTextStyles.tabularBody(MaterialTheme.typography.labelMedium),
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+      )
+    }
+
+    if (results.isEmpty()) {
+      item {
+        OmniEmptyState(
+          icon = Icons.Default.SearchOff,
+          title = "No Matching Tools Found",
+          subtitle = "Try clearing filters or searching by alias like %, base64, pdf, rgb, or emi.",
+          actionLabel = "Reset Search",
+          onAction = {
+            query = ""
+            selectedCategoryId = null
+          },
+        )
+      }
+    } else {
+      items(results, key = { it.id }) { tool ->
+        val isFav = tool.id in prefs.favouriteIds
+        ToolListRowCard(
+          tool = tool,
+          highlightQuery = query,
+          isFav = isFav,
+          onClick = {
+            if (query.isNotBlank()) vm.addSearchHistory(query)
+            onOpenTool(tool.id)
+          },
+          onToggleFav = { vm.toggleFavourite(tool.id) },
+        )
+      }
+    }
+  }
+}
+
+@Composable
+private fun highlightMatch(text: String, query: String, highlightColor: Color): AnnotatedString {
+  val trimmed = query.trim()
+  if (trimmed.isEmpty()) return AnnotatedString(text)
+  return buildAnnotatedString {
+    append(text)
+    val idx = text.indexOf(trimmed, ignoreCase = true)
+    if (idx >= 0) {
+      addStyle(
+        style = SpanStyle(color = highlightColor, fontWeight = FontWeight.ExtraBold),
+        start = idx,
+        end = (idx + trimmed.length).coerceAtMost(text.length),
       )
     }
   }
@@ -757,10 +986,13 @@ fun SearchToolsScreen(
 @Composable
 private fun ToolListRowCard(
   tool: ToolDefinition,
+  highlightQuery: String,
   isFav: Boolean,
   onClick: () -> Unit,
   onToggleFav: () -> Unit,
 ) {
+  val feedback = rememberOmniFeedback()
+  val cs = MaterialTheme.colorScheme
   OmniCard(
     onClick = onClick,
     modifier = Modifier.testTag("tool_row_${tool.id}"),
@@ -770,14 +1002,27 @@ private fun ToolListRowCard(
       OmniIconFrame(icon = tool.icon, contentDescription = tool.title)
       Spacer(Modifier.width(12.dp))
       Column(modifier = Modifier.weight(1f)) {
-        Text(tool.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-        Text(tool.shortDescription, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(
+          text = highlightMatch(tool.title, highlightQuery, cs.primary),
+          style = MaterialTheme.typography.titleMedium,
+          fontWeight = FontWeight.Bold,
+        )
+        Text(
+          text = highlightMatch(tool.shortDescription, highlightQuery, cs.primary),
+          style = MaterialTheme.typography.bodySmall,
+          color = cs.onSurfaceVariant,
+        )
       }
-      IconButton(onClick = onToggleFav) {
+      IconButton(
+        onClick = {
+          feedback.performSuccess()
+          onToggleFav()
+        },
+      ) {
         Icon(
           if (isFav) Icons.Filled.Star else Icons.Outlined.StarBorder,
           contentDescription = if (isFav) "Unfavourite" else "Favourite",
-          tint = if (isFav) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+          tint = if (isFav) cs.primary else cs.onSurfaceVariant,
         )
       }
     }
