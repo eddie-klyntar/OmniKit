@@ -199,4 +199,29 @@ class DomainEnginesUnitTest {
     val xmlJson = FormatterEngine.xmlToJson("<root><n>42</n></root>").getOrThrow()
     assertTrue(xmlJson.contains("\"n\": \"42\""))
   }
+
+  @Test
+  fun aboutInformationCentreAndBrandIdentityAreConsistent() {
+    assertEquals("OmniKit", com.example.features.OmniBrandIdentity.APP_NAME)
+    assertEquals("Everything you need. All in one kit.", com.example.features.OmniBrandIdentity.TAGLINE)
+    assertEquals("cuntfucker", com.example.features.OmniBrandIdentity.CREATOR_NAME)
+
+    val departments = com.example.features.FeatureDepartmentRegistry.departments()
+    assertEquals(12, departments.size)
+    val departmentTools = departments.flatMap { it.tools }
+    assertEquals(ToolRegistry.tools.size, departmentTools.size)
+    assertEquals(ToolRegistry.tools.map { it.id }.toSet(), departmentTools.map { it.id }.toSet())
+
+    val contributors = com.example.features.ContributorDirectory.contributors
+    assertEquals(25, contributors.size)
+    assertEquals(25, contributors.map { it.id }.distinct().size)
+    assertTrue(contributors.all { it.name.isNotBlank() && it.role.isNotBlank() && it.initials.isNotBlank() && it.responsibilities.isNotEmpty() })
+
+    assertEquals(8, com.example.features.WhatWeBelieve.principles.size)
+    assertTrue(com.example.features.TechStackRegistry.categories.size >= 5)
+    assertTrue(com.example.features.LicensesRegistry.entries.isNotEmpty())
+    val v1 = com.example.features.ChangelogRegistry.releases.first()
+    assertEquals("1.0", v1.versionName)
+    assertEquals("2026-11-27", v1.releaseDate)
+  }
 }

@@ -97,6 +97,7 @@ fun OmniKitNavHost(vm: MainViewModel) {
         onOpenThemes = { navController.navigate("themes") },
         onOpenSettings = { navController.navigate("settings") },
         onOpenAbout = { navController.navigate("about") },
+        onOpenOnboarding = { navController.navigate("onboarding") },
       )
     }
 
@@ -171,6 +172,7 @@ fun OmniKitNavHost(vm: MainViewModel) {
             vm = vm,
             onOpenAppearance = { navController.navigate("appearance") },
             onOpenAbout = { navController.navigate("about") },
+            onOpenOnboarding = { navController.navigate("onboarding") },
           )
         }
       }
@@ -179,7 +181,70 @@ fun OmniKitNavHost(vm: MainViewModel) {
     composable("about") {
       OmniToolScaffold(title = "About OmniKit", onBack = { navController.popBackStack() }) { pad ->
         Box(Modifier.fillMaxSize().padding(pad).navigationBarsPadding()) {
-          AboutScreen()
+          AboutScreen(
+            vm = vm,
+            onOpenTeam = { navController.navigate("team") },
+            onOpenTechStack = { navController.navigate("tech_stack") },
+            onOpenChangelog = { navController.navigate("changelog") },
+            onOpenPrivacy = { navController.navigate("privacy_permissions") },
+            onOpenLicenses = { navController.navigate("licenses") },
+            onOpenOnboarding = { navController.navigate("onboarding") },
+            onOpenCategory = { cat -> navController.navigate("category/${cat.id}") },
+          )
+        }
+      }
+    }
+
+    composable("team") {
+      OmniToolScaffold(title = "Team & Contributors", onBack = { navController.popBackStack() }) { pad ->
+        Box(Modifier.fillMaxSize().padding(pad).navigationBarsPadding()) {
+          TeamDirectoryScreen()
+        }
+      }
+    }
+
+    composable("tech_stack") {
+      OmniToolScaffold(title = "Technology Behind OmniKit", onBack = { navController.popBackStack() }) { pad ->
+        Box(Modifier.fillMaxSize().padding(pad).navigationBarsPadding()) {
+          TechStackScreen(onOpenLicenses = { navController.navigate("licenses") })
+        }
+      }
+    }
+
+    composable("changelog") {
+      OmniToolScaffold(title = "Version History & Changelog", onBack = { navController.popBackStack() }) { pad ->
+        Box(Modifier.fillMaxSize().padding(pad).navigationBarsPadding()) {
+          ChangelogScreen()
+        }
+      }
+    }
+
+    composable("privacy_permissions") {
+      OmniToolScaffold(title = "Privacy & Permissions", onBack = { navController.popBackStack() }) { pad ->
+        Box(Modifier.fillMaxSize().padding(pad).navigationBarsPadding()) {
+          PrivacyPermissionsScreen()
+        }
+      }
+    }
+
+    composable("licenses") {
+      OmniToolScaffold(title = "Open-Source Licences", onBack = { navController.popBackStack() }) { pad ->
+        Box(Modifier.fillMaxSize().padding(pad).navigationBarsPadding()) {
+          LicensesScreen()
+        }
+      }
+    }
+
+    composable("onboarding") {
+      OmniToolScaffold(title = "OmniKit Brand Tour", onBack = { navController.popBackStack() }) { pad ->
+        Box(Modifier.fillMaxSize().padding(pad).navigationBarsPadding()) {
+          OnboardingScreen(
+            onFinish = {
+              vm.setOnboardingDismissed(true)
+              navController.popBackStack()
+            },
+            onOpenAppearance = { navController.navigate("appearance") },
+          )
         }
       }
     }
@@ -344,6 +409,7 @@ fun HomeDashboardScreen(
   onOpenThemes: () -> Unit,
   onOpenSettings: () -> Unit,
   onOpenAbout: () -> Unit,
+  onOpenOnboarding: () -> Unit = {},
 ) {
   val prefs by vm.prefs.collectAsStateWithLifecycle()
   val style = LocalStyleTokens.current
@@ -382,14 +448,16 @@ fun HomeDashboardScreen(
           title = {
             Column {
               Text(
-                text = if (style.uppercaseHeaders) "OMNIKIT" else "OmniKit",
+                text = if (style.uppercaseHeaders) "OMNIKIT" else OmniBrandIdentity.APP_NAME,
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Bold,
               )
               Text(
-                "${ToolRegistry.tools.size} offline utilities",
+                "${OmniBrandIdentity.TAGLINE} • ${ToolRegistry.tools.size} tools",
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
               )
             }
           },
@@ -430,6 +498,39 @@ fun HomeDashboardScreen(
           contentPadding = PaddingValues(16.dp),
           verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
+          if (!prefs.onboardingDismissed) {
+            item(key = "home_welcome_banner") {
+              OmniCard(
+                accentColor = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.testTag("home_onboarding_card"),
+              ) {
+                Text(
+                  "Welcome to OmniKit",
+                  style = MaterialTheme.typography.titleMedium,
+                  fontWeight = FontWeight.Bold,
+                  color = MaterialTheme.colorScheme.primary,
+                )
+                Spacer(Modifier.height(4.dp))
+                Text(
+                  "${OmniBrandIdentity.TAGLINE} Explore 102 everyday utilities, 50 interface styles, and 32 colour themes.",
+                  style = MaterialTheme.typography.bodySmall,
+                )
+                Spacer(Modifier.height(8.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                  OmniButton(onClick = onOpenOnboarding, modifier = Modifier.testTag("home_onboarding_tour")) {
+                    Text("Take Tour")
+                  }
+                  OmniOutlinedButton(
+                    onClick = { vm.setOnboardingDismissed(true) },
+                    modifier = Modifier.testTag("home_onboarding_dismiss"),
+                  ) {
+                    Text("Dismiss")
+                  }
+                }
+              }
+            }
+          }
+
           item {
             OmniCard(
               onClick = onOpenSearch,

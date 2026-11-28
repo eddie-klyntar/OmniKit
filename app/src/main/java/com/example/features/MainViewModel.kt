@@ -216,6 +216,10 @@ class MainViewModel(
     viewModelScope.launch { container.prefsRepository.saveWorldClockZones(zones) }
   }
 
+  fun setOnboardingDismissed(dismissed: Boolean) {
+    viewModelScope.launch { container.prefsRepository.setOnboardingDismissed(dismissed) }
+  }
+
   // ---- Room Actions ----
   fun addCalcHistory(expr: String, result: String) {
     viewModelScope.launch { container.localStore.addCalcHistory(expr, result) }

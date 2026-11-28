@@ -46,6 +46,7 @@ data class UserPrefsSnapshot(
   val currencyManualRatesJson: String = "",
   val pomodoroCompletedToday: Int = 0,
   val worldClockZones: List<String> = listOf("UTC", "America/New_York", "Europe/London", "Asia/Kolkata", "Asia/Tokyo"),
+  val onboardingDismissed: Boolean = false,
 )
 
 class PreferencesRepository(private val context: Context) {
@@ -77,6 +78,7 @@ class PreferencesRepository(private val context: Context) {
     val CURRENCY_MANUAL = stringPreferencesKey("currency_manual")
     val POMODORO_TODAY = stringPreferencesKey("pomodoro_today")
     val WORLD_CLOCKS = stringPreferencesKey("world_clocks")
+    val ONBOARDING_DISMISSED = booleanPreferencesKey("onboarding_dismissed")
   }
 
   val prefsFlow: Flow<UserPrefsSnapshot> = context.omniDataStore.data.map { p ->
@@ -119,6 +121,7 @@ class PreferencesRepository(private val context: Context) {
       pomodoroCompletedToday = p[Keys.POMODORO_TODAY]?.toIntOrNull() ?: 0,
       worldClockZones = p[Keys.WORLD_CLOCKS]?.split("|")?.filter { it.isNotEmpty() }
         ?: listOf("UTC", "America/New_York", "Europe/London", "Asia/Kolkata", "Asia/Tokyo"),
+      onboardingDismissed = p[Keys.ONBOARDING_DISMISSED] ?: false,
     )
   }
 
@@ -274,5 +277,9 @@ class PreferencesRepository(private val context: Context) {
 
   suspend fun saveWorldClockZones(zones: List<String>) {
     context.omniDataStore.edit { p -> p[Keys.WORLD_CLOCKS] = zones.joinToString("|") }
+  }
+
+  suspend fun setOnboardingDismissed(dismissed: Boolean) {
+    context.omniDataStore.edit { p -> p[Keys.ONBOARDING_DISMISSED] = dismissed }
   }
 }

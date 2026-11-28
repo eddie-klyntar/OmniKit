@@ -463,6 +463,7 @@ fun AppSettingsScreen(
   vm: MainViewModel,
   onOpenAppearance: () -> Unit,
   onOpenAbout: () -> Unit,
+  onOpenOnboarding: () -> Unit = {},
 ) {
   val prefs by vm.prefs.collectAsStateWithLifecycle()
 
@@ -478,7 +479,11 @@ fun AppSettingsScreen(
       }
       Spacer(Modifier.height(8.dp))
       OmniOutlinedButton(onClick = onOpenAbout, modifier = Modifier.fillMaxWidth().testTag("settings_open_about")) {
-        Text("About OmniKit & Credits")
+        Text("About OmniKit & Project Information Centre")
+      }
+      Spacer(Modifier.height(8.dp))
+      OmniOutlinedButton(onClick = onOpenOnboarding, modifier = Modifier.fillMaxWidth().testTag("settings_open_onboarding")) {
+        Text("OmniKit Brand Tour & Onboarding")
       }
     }
 
@@ -512,76 +517,6 @@ fun AppSettingsScreen(
           "• Network: Used only if you explicitly tap Refresh Live Rates in Currency Converter.",
         style = MaterialTheme.typography.bodySmall,
       )
-    }
-  }
-}
-
-@Composable
-fun AboutScreen() {
-  val libraries = remember {
-    listOf(
-      "Jetpack Compose, Material 3 & Material Icons Extended" to "Apache License 2.0",
-      "AndroidX Navigation, Room, DataStore & WorkManager" to "Apache License 2.0",
-      "AndroidX CameraX & ExifInterface" to "Apache License 2.0",
-      "Google ML Kit Barcode Scanning" to "Google APIs Terms of Service",
-      "ZXing Core (QR & Barcode Encoding)" to "Apache License 2.0",
-      "PdfBox-Android (Local PDF Processing)" to "Apache License 2.0",
-      "Coil Image Loading, OkHttp & Retrofit" to "Apache License 2.0",
-    )
-  }
-
-  Column(
-    modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
-    verticalArrangement = Arrangement.spacedBy(12.dp),
-  ) {
-    OmniCard {
-      Text("OmniKit", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
-      Spacer(Modifier.height(6.dp))
-      Text(
-        "A comprehensive collection of everyday calculators, converters, generators, text utilities, image tools and productivity features.",
-        style = MaterialTheme.typography.bodyMedium,
-      )
-      Spacer(Modifier.height(8.dp))
-      Text(
-        "Version ${BuildConfig.VERSION_NAME} (Build ${BuildConfig.VERSION_CODE}) • 102 Built-in Utilities",
-        style = MaterialTheme.typography.labelLarge,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-      )
-      Text(
-        "Android Compatibility: Android 7.0+ (API ${24}) • Target SDK 36",
-        style = MaterialTheme.typography.bodySmall,
-      )
-    }
-
-    OmniCard {
-      OmniSectionHeader("Credits & Attribution")
-      Spacer(Modifier.height(8.dp))
-      Text("Made by cuntfucker", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-      Spacer(Modifier.height(4.dp))
-      Text("Concept and product direction: cuntfucker", style = MaterialTheme.typography.bodyMedium)
-      Spacer(Modifier.height(4.dp))
-      Text("AI assistance: ChatGPT (OpenAI), Gemini 4 Hydrogen", style = MaterialTheme.typography.bodyMedium)
-    }
-
-    OmniCard {
-      OmniSectionHeader("Privacy & Offline-First Guarantee")
-      Spacer(Modifier.height(6.dp))
-      Text(
-        "OmniKit performs calculations, text transforms, image compression/cropping, PDF inspection/merging, password checks, hashing, and QR generation completely on-device. No telemetry, analytics, or user files ever leave your phone.",
-        style = MaterialTheme.typography.bodySmall,
-      )
-    }
-
-    OmniCard {
-      OmniSectionHeader("Open-Source Libraries & Acknowledgements")
-      Spacer(Modifier.height(6.dp))
-      libraries.forEach { (lib, lic) ->
-        Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-          Text(lib, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
-          Spacer(Modifier.width(8.dp))
-          Text(lic, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
-        }
-      }
     }
   }
 }
