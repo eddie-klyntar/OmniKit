@@ -4,6 +4,7 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
 import android.provider.OpenableColumns
+import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -28,13 +29,13 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AspectRatio
-import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Compress
 import androidx.compose.material.icons.filled.Crop
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.PrivacyTip
 import androidx.compose.material.icons.filled.Transform
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
@@ -44,6 +45,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -77,12 +79,32 @@ import com.example.core.design.OmniSectionHeader
 import com.example.core.design.OmniSegmentedControl
 import com.example.core.design.OmniTextStyles
 import com.example.core.design.copyToClipboard
+import com.example.core.design.shareTextContent
 import com.example.domain.ImageOutputFormat
 import com.example.domain.ImageProcessingEngine
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
+
+private data class BatchImageItemResult(
+  val sourceName: String,
+  val outputKb: Int,
+  val ok: Boolean,
+  val message: String,
+)
+
+private fun queryDisplayNameAndSize(context: android.content.Context, uri: Uri, fallback: String): Pair<String, Long> {
+  var name = fallback
+  var size = 0L
+  context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE), null, null, null)?.use { c ->
+    if (c.moveToFirst()) {
+      name = c.getString(0) ?: name
+      size = c.getLong(1)
+    }
+  }
+  return name to size
+}
 
 @Composable
 private fun rememberPhotoPicker(
@@ -127,6 +149,7 @@ fun ImageCompressorScreen() {
   val context = LocalContext.current
   val scope = rememberCoroutineScope()
   val sem = LocalSemanticColors.current
+  var batchMode by remember { mutableStateOf(false) }
   var sourceBmp by remember { mutableStateOf<Bitmap?>(null) }
   var origSize by remember { mutableStateOf(0L) }
   var quality by remember { mutableFloatStateOf(75f) }
@@ -140,6 +163,12 @@ fun ImageCompressorScreen() {
   var status by remember { mutableStateOf<Pair<String, Boolean>?>(null) }
   var zoom by remember { mutableFloatStateOf(1f) }
   var pan by remember { mutableStateOf(Offset.Zero) }
+
+  var batchRunning by remember { mutableStateOf(false) }
+  var batchCancelRequested by remember { mutableStateOf(false) }
+  var batchDone by remember { mutableIntStateOf(0) }
+  var batchTotal by remember { mutableIntStateOf(0) }
+  var batchResults by remember { mutableStateOf<List<BatchImageItemResult>>(emptyList()) }
 
   fun recompute(bmp: Bitmap) {
     isProcessing = true
@@ -171,8 +200,122 @@ fun ImageCompressorScreen() {
     },
   )
 
+  val batchPicker = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(20)) { uris ->
+    if (uris.isNotEmpty()) {
+      batchRunning = true
+      batchCancelRequested = false
+      batchDone = 0
+      batchTotal = uris.size
+      batchResults = emptyList()
+      val selFormat = format
+      val selQuality = quality.roundToInt()
+      val selTargetKb = targetKbStr.toIntOrNull() ?: 150
+      val targetEnabled = useTargetKb
+      scope.launch(Dispatchers.IO) {
+        val acc = mutableListOf<BatchImageItemResult>()
+        val stamp = System.currentTimeMillis()
+        for ((idx, uri) in uris.withIndex()) {
+          if (batchCancelRequested) break
+          val (name, _) = queryDisplayNameAndSize(context, uri, "Image ${idx + 1}")
+          val res = runCatching {
+            val bmp = ImageProcessingEngine.decodeSampledBitmap(context.contentResolver, uri)
+              ?: error("Could not decode image")
+            val bytes = try {
+              if (targetEnabled) {
+                ImageProcessingEngine.compressToTargetBytes(bmp, selFormat, selTargetKb).first
+              } else {
+                ImageProcessingEngine.compressBitmap(bmp, selFormat, selQuality)
+              }
+            } finally {
+              bmp.recycle()
+            }
+            val saveRes = ImageProcessingEngine.saveBytesToDownloadsOrPictures(
+              context,
+              bytes,
+              "omnikit_batch_comp_${stamp}_${idx + 1}.${selFormat.ext}",
+              selFormat.mime,
+              isImage = true,
+            )
+            saveRes.getOrThrow()
+            BatchImageItemResult(name, bytes.size / 1024, true, "Saved (${bytes.size / 1024} KB)")
+          }.getOrElse { err ->
+            BatchImageItemResult(name, 0, false, err.message ?: "Failed")
+          }
+          acc += res
+          withContext(Dispatchers.Main) {
+            batchDone = idx + 1
+            batchResults = acc.toList()
+          }
+        }
+        withContext(Dispatchers.Main) { batchRunning = false }
+      }
+    }
+  }
+
   Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-    if (sourceBmp == null && !isProcessing) {
+    OmniSegmentedControl(
+      options = listOf(false, true),
+      selected = batchMode,
+      onSelect = { batchMode = it },
+      labelFor = { if (it) "Batch (Up to 20)" else "Single Image" },
+    )
+
+    if (batchMode) {
+      OmniCard {
+        OmniSectionHeader("Batch Image Compression", "Saves new copies to Pictures/OmniKit; originals stay untouched.")
+        Spacer(Modifier.height(10.dp))
+        OmniSegmentedControl(
+          options = listOf(ImageOutputFormat.JPEG, ImageOutputFormat.PNG, ImageOutputFormat.WEBP),
+          selected = format,
+          onSelect = { format = it },
+          labelFor = { it.label },
+        )
+        Spacer(Modifier.height(8.dp))
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+          Text("Target File Size (KB)")
+          Switch(checked = useTargetKb, onCheckedChange = { useTargetKb = it })
+        }
+        if (useTargetKb) {
+          OutlinedTextField(
+            value = targetKbStr,
+            onValueChange = { targetKbStr = it },
+            label = { Text("Target KB per image") },
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+            modifier = Modifier.fillMaxWidth(),
+          )
+        } else {
+          Text("Quality: ${quality.roundToInt()}%", style = OmniTextStyles.tabularBody(MaterialTheme.typography.bodyMedium))
+          Slider(value = quality, onValueChange = { quality = it }, valueRange = 5f..100f)
+        }
+        Spacer(Modifier.height(8.dp))
+        OmniButton(
+          enabled = !batchRunning,
+          onClick = { batchPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+          modifier = Modifier.fillMaxWidth(),
+        ) { Text(if (batchRunning) "Processing $batchDone / $batchTotal…" else "Select Up to 20 Photos") }
+      }
+      if (batchRunning || batchResults.isNotEmpty()) {
+        OmniCard {
+          OmniSectionHeader(
+            title = "Batch Progress",
+            subtitle = if (batchRunning) "$batchDone of $batchTotal completed" else "${batchResults.count { it.ok }}/${batchResults.size} saved",
+            action = if (batchRunning) { { TextButton(onClick = { batchCancelRequested = true }) { Text("Cancel") } } } else null,
+          )
+          if (batchRunning && batchTotal > 0) {
+            Spacer(Modifier.height(6.dp))
+            LinearProgressIndicator(progress = { (batchDone.toFloat() / batchTotal).coerceIn(0f, 1f) }, modifier = Modifier.fillMaxWidth())
+          }
+          batchResults.forEach { r ->
+            Spacer(Modifier.height(4.dp))
+            Text(
+              "${if (r.ok) "✓" else "✕"} ${r.sourceName} — ${r.message}",
+              style = MaterialTheme.typography.bodySmall,
+              color = if (r.ok) sem.success else MaterialTheme.colorScheme.error,
+            )
+          }
+        }
+      }
+    } else if (sourceBmp == null && !isProcessing) {
       OmniEmptyState(
         icon = Icons.Default.Compress,
         title = "Compress Images Locally",
@@ -216,21 +359,30 @@ fun ImageCompressorScreen() {
       }
     }
 
-    if (isProcessing) {
+    if (!batchMode && isProcessing) {
       OmniLoadingCard("Compressing image & generating preview…")
     }
 
     val shownBmp = if (showBefore) sourceBmp else (previewAfter ?: sourceBmp)
-    if (shownBmp != null && sourceBmp != null) {
+    if (!batchMode && shownBmp != null && sourceBmp != null) {
       val origKb = (origSize / 1024.0).coerceAtLeast(0.0)
-      val outKb = (compressedBytes?.size ?: 0) / 1024.0
+      val outBytes = compressedBytes?.size ?: 0
+      val outKb = outBytes / 1024.0
       val savedPct = if (origKb > 0.0) ((origKb - outKb) / origKb) * 100.0 else 0.0
+      val targetKbVal = targetKbStr.toIntOrNull() ?: 150
+      if (useTargetKb && outBytes > targetKbVal * 1024) {
+        OmniBannerCard(
+          title = "Minimum Quality Above Target",
+          message = "Even at lowest quality (${format.label}), output is ${outBytes / 1024} KB (above ${targetKbVal} KB target). Consider resizing dimensions first.",
+          kind = OmniBannerKind.WARNING,
+        )
+      }
 
       OmniCard {
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
           Column {
             Text("Original: ${origSize / 1024} KB", style = OmniTextStyles.tabularBody(MaterialTheme.typography.bodyMedium))
-            Text("Output: ${(compressedBytes?.size ?: 0) / 1024} KB", style = OmniTextStyles.tabularTitle(MaterialTheme.typography.titleMedium), color = MaterialTheme.colorScheme.primary)
+            Text("Output: ${outBytes / 1024} KB", style = OmniTextStyles.tabularTitle(MaterialTheme.typography.titleMedium), color = MaterialTheme.colorScheme.primary)
           }
           if (origSize > 0L) {
             Text(
@@ -312,13 +464,22 @@ fun ImageCompressorScreen() {
 fun ImageResizerScreen() {
   val context = LocalContext.current
   val scope = rememberCoroutineScope()
+  val sem = LocalSemanticColors.current
+  var batchMode by remember { mutableStateOf(false) }
   var sourceBmp by remember { mutableStateOf<Bitmap?>(null) }
-  var widthStr by remember { mutableStateOf("") }
-  var heightStr by remember { mutableStateOf("") }
+  var widthStr by remember { mutableStateOf("1280") }
+  var heightStr by remember { mutableStateOf("720") }
   var lockAspect by remember { mutableStateOf(true) }
   var scalePct by remember { mutableFloatStateOf(100f) }
+  var useScalePctForBatch by remember { mutableStateOf(true) }
   var isProcessing by remember { mutableStateOf(false) }
   var status by remember { mutableStateOf<Pair<String, Boolean>?>(null) }
+
+  var batchRunning by remember { mutableStateOf(false) }
+  var batchCancelRequested by remember { mutableStateOf(false) }
+  var batchDone by remember { mutableIntStateOf(0) }
+  var batchTotal by remember { mutableIntStateOf(0) }
+  var batchResults by remember { mutableStateOf<List<BatchImageItemResult>>(emptyList()) }
 
   val pickPhoto = rememberPhotoPicker(
     onStartLoading = { isProcessing = true },
@@ -332,8 +493,120 @@ fun ImageResizerScreen() {
     },
   )
 
+  val batchPicker = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(20)) { uris ->
+    if (uris.isNotEmpty()) {
+      batchRunning = true
+      batchCancelRequested = false
+      batchDone = 0
+      batchTotal = uris.size
+      batchResults = emptyList()
+      val byPct = useScalePctForBatch
+      val pct = scalePct
+      val fixedW = (widthStr.toIntOrNull() ?: 1280).coerceIn(1, 6000)
+      val fixedH = (heightStr.toIntOrNull() ?: 720).coerceIn(1, 6000)
+      val keepAspect = lockAspect
+      scope.launch(Dispatchers.IO) {
+        val acc = mutableListOf<BatchImageItemResult>()
+        val stamp = System.currentTimeMillis()
+        for ((idx, uri) in uris.withIndex()) {
+          if (batchCancelRequested) break
+          val (name, _) = queryDisplayNameAndSize(context, uri, "Image ${idx + 1}")
+          val res = runCatching {
+            val bmp = ImageProcessingEngine.decodeSampledBitmap(context.contentResolver, uri)
+              ?: error("Decode failed")
+            val (tw, th) = if (byPct) {
+              (bmp.width * pct / 100f).roundToInt().coerceIn(1, 6000) to
+                (bmp.height * pct / 100f).roundToInt().coerceIn(1, 6000)
+            } else if (keepAspect) {
+              ImageProcessingEngine.resizeDimensions(bmp.width, bmp.height, fixedW, null, true)
+            } else {
+              fixedW to fixedH
+            }
+            val resized = Bitmap.createScaledBitmap(bmp, tw.coerceIn(1, 6000), th.coerceIn(1, 6000), true)
+            bmp.recycle()
+            val bytes = ImageProcessingEngine.compressBitmap(resized, ImageOutputFormat.PNG, 100)
+            resized.recycle()
+            ImageProcessingEngine.saveBytesToDownloadsOrPictures(
+              context,
+              bytes,
+              "omnikit_batch_res_${stamp}_${idx + 1}_${tw}x${th}.png",
+              "image/png",
+              isImage = true,
+            ).getOrThrow()
+            BatchImageItemResult(name, bytes.size / 1024, true, "${tw}×${th} saved")
+          }.getOrElse { err ->
+            BatchImageItemResult(name, 0, false, err.message ?: "Failed")
+          }
+          acc += res
+          withContext(Dispatchers.Main) {
+            batchDone = idx + 1
+            batchResults = acc.toList()
+          }
+        }
+        withContext(Dispatchers.Main) { batchRunning = false }
+      }
+    }
+  }
+
   Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-    if (sourceBmp == null && !isProcessing) {
+    OmniSegmentedControl(
+      options = listOf(false, true),
+      selected = batchMode,
+      onSelect = { batchMode = it },
+      labelFor = { if (it) "Batch (Up to 20)" else "Single Image" },
+    )
+
+    if (batchMode) {
+      OmniCard {
+        OmniSectionHeader("Batch Image Resizer", "Resizes up to 20 photos sequentially and saves new copies.")
+        Spacer(Modifier.height(8.dp))
+        OmniSegmentedControl(
+          options = listOf(true, false),
+          selected = useScalePctForBatch,
+          onSelect = { useScalePctForBatch = it },
+          labelFor = { if (it) "Scale %" else "Fixed Width / Dim" },
+        )
+        Spacer(Modifier.height(8.dp))
+        if (useScalePctForBatch) {
+          Text("Scale: ${scalePct.roundToInt()}%", style = OmniTextStyles.tabularBody(MaterialTheme.typography.bodyMedium))
+          Slider(value = scalePct, onValueChange = { scalePct = it }, valueRange = 10f..200f)
+        } else {
+          Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            Text("Preserve Aspect Ratio from Width")
+            Switch(checked = lockAspect, onCheckedChange = { lockAspect = it })
+          }
+          Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedTextField(value = widthStr, onValueChange = { widthStr = it.filter(Char::isDigit) }, label = { Text("Width px") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.weight(1f))
+            if (!lockAspect) {
+              OutlinedTextField(value = heightStr, onValueChange = { heightStr = it.filter(Char::isDigit) }, label = { Text("Height px") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.weight(1f))
+            }
+          }
+        }
+        Spacer(Modifier.height(10.dp))
+        OmniButton(
+          enabled = !batchRunning,
+          onClick = { batchPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+          modifier = Modifier.fillMaxWidth(),
+        ) { Text(if (batchRunning) "Resizing $batchDone / $batchTotal…" else "Select Up to 20 Photos") }
+      }
+      if (batchRunning || batchResults.isNotEmpty()) {
+        OmniCard {
+          OmniSectionHeader(
+            title = "Batch Resize Progress",
+            subtitle = if (batchRunning) "$batchDone of $batchTotal completed" else "${batchResults.count { it.ok }}/${batchResults.size} saved",
+            action = if (batchRunning) { { TextButton(onClick = { batchCancelRequested = true }) { Text("Cancel") } } } else null,
+          )
+          if (batchRunning && batchTotal > 0) {
+            Spacer(Modifier.height(6.dp))
+            LinearProgressIndicator(progress = { (batchDone.toFloat() / batchTotal).coerceIn(0f, 1f) }, modifier = Modifier.fillMaxWidth())
+          }
+          batchResults.forEach { r ->
+            Spacer(Modifier.height(4.dp))
+            Text("${if (r.ok) "✓" else "✕"} ${r.sourceName} — ${r.message}", style = MaterialTheme.typography.bodySmall, color = if (r.ok) sem.success else MaterialTheme.colorScheme.error)
+          }
+        }
+      }
+    } else if (sourceBmp == null && !isProcessing) {
       OmniEmptyState(
         icon = Icons.Default.AspectRatio,
         title = "Resize Images Precisely",
@@ -410,19 +683,124 @@ fun ImageResizerScreen() {
 fun ImageFormatConverterScreen() {
   val context = LocalContext.current
   val scope = rememberCoroutineScope()
+  val sem = LocalSemanticColors.current
+  var batchMode by remember { mutableStateOf(false) }
   var sourceBmp by remember { mutableStateOf<Bitmap?>(null) }
   var targetFormat by remember { mutableStateOf(ImageOutputFormat.WEBP) }
   var quality by remember { mutableFloatStateOf(90f) }
   var isProcessing by remember { mutableStateOf(false) }
   var status by remember { mutableStateOf<Pair<String, Boolean>?>(null) }
 
+  var batchRunning by remember { mutableStateOf(false) }
+  var batchCancelRequested by remember { mutableStateOf(false) }
+  var batchDone by remember { mutableIntStateOf(0) }
+  var batchTotal by remember { mutableIntStateOf(0) }
+  var batchResults by remember { mutableStateOf<List<BatchImageItemResult>>(emptyList()) }
+
   val pickPhoto = rememberPhotoPicker(
     onStartLoading = { isProcessing = true },
     onPicked = { _, bmp, _ -> sourceBmp = bmp; status = null; isProcessing = false },
   )
 
+  val batchPicker = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(20)) { uris ->
+    if (uris.isNotEmpty() && targetFormat != ImageOutputFormat.AVIF) {
+      batchRunning = true
+      batchCancelRequested = false
+      batchDone = 0
+      batchTotal = uris.size
+      batchResults = emptyList()
+      val selFmt = targetFormat
+      val selQ = quality.roundToInt()
+      scope.launch(Dispatchers.IO) {
+        val acc = mutableListOf<BatchImageItemResult>()
+        val stamp = System.currentTimeMillis()
+        for ((idx, uri) in uris.withIndex()) {
+          if (batchCancelRequested) break
+          val (name, _) = queryDisplayNameAndSize(context, uri, "Image ${idx + 1}")
+          val res = runCatching {
+            val bmp = ImageProcessingEngine.decodeSampledBitmap(context.contentResolver, uri)
+              ?: error("Decode failed")
+            val bytes = try {
+              ImageProcessingEngine.compressBitmap(bmp, selFmt, selQ)
+            } finally {
+              bmp.recycle()
+            }
+            ImageProcessingEngine.saveBytesToDownloadsOrPictures(
+              context,
+              bytes,
+              "omnikit_batch_conv_${stamp}_${idx + 1}.${selFmt.ext}",
+              selFmt.mime,
+              isImage = true,
+            ).getOrThrow()
+            BatchImageItemResult(name, bytes.size / 1024, true, "Saved ${selFmt.label} (${bytes.size / 1024} KB)")
+          }.getOrElse { err ->
+            BatchImageItemResult(name, 0, false, err.message ?: "Failed")
+          }
+          acc += res
+          withContext(Dispatchers.Main) {
+            batchDone = idx + 1
+            batchResults = acc.toList()
+          }
+        }
+        withContext(Dispatchers.Main) { batchRunning = false }
+      }
+    }
+  }
+
   Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-    if (sourceBmp == null && !isProcessing) {
+    OmniSegmentedControl(
+      options = listOf(false, true),
+      selected = batchMode,
+      onSelect = { batchMode = it },
+      labelFor = { if (it) "Batch (Up to 20)" else "Single Image" },
+    )
+
+    if (batchMode) {
+      OmniCard {
+        OmniSectionHeader("Batch Format Converter", "Converts up to 20 photos sequentially to ${targetFormat.label}.")
+        Spacer(Modifier.height(10.dp))
+        OmniSegmentedControl(
+          options = ImageOutputFormat.entries.toList(),
+          selected = targetFormat,
+          onSelect = { targetFormat = it },
+          labelFor = { it.label },
+        )
+        if (targetFormat != ImageOutputFormat.PNG && targetFormat != ImageOutputFormat.AVIF) {
+          Spacer(Modifier.height(6.dp))
+          Text("Quality: ${quality.roundToInt()}%", style = OmniTextStyles.tabularBody(MaterialTheme.typography.bodyMedium))
+          Slider(value = quality, onValueChange = { quality = it }, valueRange = 10f..100f)
+        }
+        Spacer(Modifier.height(10.dp))
+        OmniButton(
+          enabled = !batchRunning && targetFormat != ImageOutputFormat.AVIF,
+          onClick = { batchPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+          modifier = Modifier.fillMaxWidth(),
+        ) { Text(if (batchRunning) "Converting $batchDone / $batchTotal…" else "Select Up to 20 Photos") }
+      }
+      if (!targetFormat.supportsAlpha && targetFormat != ImageOutputFormat.AVIF) {
+        OmniBannerCard(title = "Transparency Notice", message = "JPEG does not support alpha transparency; transparent areas become opaque.", kind = OmniBannerKind.WARNING)
+      }
+      if (targetFormat == ImageOutputFormat.AVIF) {
+        OmniBannerCard(title = "AVIF Encoding Unavailable", message = "Android's built-in Bitmap compressor supports JPEG, PNG, and WebP locally. AVIF encoding is not exposed natively on standard Android Bitmap APIs.", kind = OmniBannerKind.ERROR)
+      }
+      if (batchRunning || batchResults.isNotEmpty()) {
+        OmniCard {
+          OmniSectionHeader(
+            title = "Batch Convert Progress",
+            subtitle = if (batchRunning) "$batchDone of $batchTotal completed" else "${batchResults.count { it.ok }}/${batchResults.size} converted",
+            action = if (batchRunning) { { TextButton(onClick = { batchCancelRequested = true }) { Text("Cancel") } } } else null,
+          )
+          if (batchRunning && batchTotal > 0) {
+            Spacer(Modifier.height(6.dp))
+            LinearProgressIndicator(progress = { (batchDone.toFloat() / batchTotal).coerceIn(0f, 1f) }, modifier = Modifier.fillMaxWidth())
+          }
+          batchResults.forEach { r ->
+            Spacer(Modifier.height(4.dp))
+            Text("${if (r.ok) "✓" else "✕"} ${r.sourceName} — ${r.message}", style = MaterialTheme.typography.bodySmall, color = if (r.ok) sem.success else MaterialTheme.colorScheme.error)
+          }
+        }
+      }
+    } else if (sourceBmp == null && !isProcessing) {
       OmniEmptyState(
         icon = Icons.Default.Transform,
         title = "Convert Image Formats",
@@ -485,40 +863,66 @@ fun ImageFormatConverterScreen() {
   }
 }
 
+private data class CropTransformState(
+  val aspectLabel: String = "Free",
+  val leftFrac: Float = 0.1f,
+  val topFrac: Float = 0.1f,
+  val widthFrac: Float = 0.8f,
+  val heightFrac: Float = 0.8f,
+  val rotation: Float = 0f,
+  val flipH: Boolean = false,
+  val flipV: Boolean = false,
+)
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ImageCropperScreen() {
   val context = LocalContext.current
   val scope = rememberCoroutineScope()
   var sourceBmp by remember { mutableStateOf<Bitmap?>(null) }
-  var aspectLabel by remember { mutableStateOf("Free") }
-  var leftFrac by remember { mutableFloatStateOf(0.1f) }
-  var topFrac by remember { mutableFloatStateOf(0.1f) }
-  var widthFrac by remember { mutableFloatStateOf(0.8f) }
-  var heightFrac by remember { mutableFloatStateOf(0.8f) }
-  var rotation by remember { mutableFloatStateOf(0f) }
-  var flipH by remember { mutableStateOf(false) }
-  var flipV by remember { mutableStateOf(false) }
+  var cropState by remember { mutableStateOf(CropTransformState()) }
+  var undoStack by remember { mutableStateOf<List<CropTransformState>>(emptyList()) }
+  var redoStack by remember { mutableStateOf<List<CropTransformState>>(emptyList()) }
   var isProcessing by remember { mutableStateOf(false) }
   var status by remember { mutableStateOf<Pair<String, Boolean>?>(null) }
 
+  fun commitChange(next: CropTransformState) {
+    if (next == cropState) return
+    undoStack = (undoStack + cropState).takeLast(25)
+    redoStack = emptyList()
+    cropState = next
+  }
+
   fun applyAspectPreset(label: String, ratio: Float?) {
-    aspectLabel = label
     if (ratio != null && sourceBmp != null) {
       val bmp = sourceBmp!!
       val imgAspect = bmp.width.toFloat() / bmp.height.toFloat()
       val targetWFrac = 0.8f
       val targetHFrac = (targetWFrac * imgAspect / ratio).coerceIn(0.15f, 0.9f)
-      leftFrac = (1f - targetWFrac) / 2f
-      topFrac = (1f - targetHFrac) / 2f
-      widthFrac = targetWFrac
-      heightFrac = targetHFrac
+      commitChange(
+        cropState.copy(
+          aspectLabel = label,
+          leftFrac = (1f - targetWFrac) / 2f,
+          topFrac = (1f - targetHFrac) / 2f,
+          widthFrac = targetWFrac,
+          heightFrac = targetHFrac,
+        ),
+      )
+    } else {
+      commitChange(cropState.copy(aspectLabel = label))
     }
   }
 
   val pickPhoto = rememberPhotoPicker(
     onStartLoading = { isProcessing = true },
-    onPicked = { _, bmp, _ -> sourceBmp = bmp; status = null; isProcessing = false },
+    onPicked = { _, bmp, _ ->
+      sourceBmp = bmp
+      cropState = CropTransformState()
+      undoStack = emptyList()
+      redoStack = emptyList()
+      status = null
+      isProcessing = false
+    },
   )
 
   Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -538,7 +942,7 @@ fun ImageCropperScreen() {
           Spacer(Modifier.height(10.dp))
           FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             listOf("Free" to null, "1:1" to 1f, "4:3" to 4f / 3f, "3:2" to 1.5f, "16:9" to 16f / 9f, "9:16" to 9f / 16f).forEach { (lbl, r) ->
-              FilterChip(selected = aspectLabel == lbl, onClick = { applyAspectPreset(lbl, r) }, label = { Text(lbl) })
+              FilterChip(selected = cropState.aspectLabel == lbl, onClick = { applyAspectPreset(lbl, r) }, label = { Text(lbl) })
             }
           }
           Spacer(Modifier.height(8.dp))
@@ -547,19 +951,30 @@ fun ImageCropperScreen() {
               .fillMaxWidth()
               .aspectRatio(bmp.width.toFloat() / bmp.height.toFloat())
               .pointerInput(Unit) {
-                detectDragGestures { change, dragAmount ->
+                var dragStartState = cropState
+                detectDragGestures(
+                  onDragStart = { dragStartState = cropState },
+                  onDragEnd = {
+                    if (cropState != dragStartState) {
+                      undoStack = (undoStack + dragStartState).takeLast(25)
+                      redoStack = emptyList()
+                    }
+                  },
+                ) { change, dragAmount ->
                   change.consume()
-                  leftFrac = (leftFrac + dragAmount.x / size.width).coerceIn(0f, 1f - widthFrac)
-                  topFrac = (topFrac + dragAmount.y / size.height).coerceIn(0f, 1f - heightFrac)
+                  cropState = cropState.copy(
+                    leftFrac = (cropState.leftFrac + dragAmount.x / size.width).coerceIn(0f, 1f - cropState.widthFrac),
+                    topFrac = (cropState.topFrac + dragAmount.y / size.height).coerceIn(0f, 1f - cropState.heightFrac),
+                  )
                 }
               },
           ) {
             Image(bitmap = bmp.asImageBitmap(), contentDescription = "Crop source", modifier = Modifier.fillMaxSize(), contentScale = ContentScale.FillBounds)
             Canvas(modifier = Modifier.fillMaxSize()) {
-              val l = leftFrac * size.width
-              val t = topFrac * size.height
-              val w = widthFrac * size.width
-              val h = heightFrac * size.height
+              val l = cropState.leftFrac * size.width
+              val t = cropState.topFrac * size.height
+              val w = cropState.widthFrac * size.width
+              val h = cropState.heightFrac * size.height
               drawRect(Color.Black.copy(alpha = 0.45f), size = Size(size.width, t))
               drawRect(Color.Black.copy(alpha = 0.45f), topLeft = Offset(0f, t + h), size = Size(size.width, size.height - t - h))
               drawRect(Color.White, topLeft = Offset(l, t), size = Size(w, h), style = Stroke(3.dp.toPx()))
@@ -567,24 +982,76 @@ fun ImageCropperScreen() {
           }
           Spacer(Modifier.height(8.dp))
           Text(
-            "Crop Width: ${(widthFrac * 100).roundToInt()}% • Height: ${(heightFrac * 100).roundToInt()}%",
+            "Crop Width: ${(cropState.widthFrac * 100).roundToInt()}% • Height: ${(cropState.heightFrac * 100).roundToInt()}% • Rot: ${cropState.rotation.roundToInt()}°",
             style = OmniTextStyles.tabularBody(MaterialTheme.typography.bodyMedium),
           )
-          Slider(value = widthFrac, onValueChange = { widthFrac = it.coerceAtMost(1f - leftFrac) }, valueRange = 0.1f..1f)
-          Slider(value = heightFrac, onValueChange = { heightFrac = it.coerceAtMost(1f - topFrac) }, valueRange = 0.1f..1f)
+          var sliderStartState by remember { mutableStateOf<CropTransformState?>(null) }
+          Slider(
+            value = cropState.widthFrac,
+            onValueChange = {
+              if (sliderStartState == null) sliderStartState = cropState
+              cropState = cropState.copy(widthFrac = it.coerceAtMost(1f - cropState.leftFrac))
+            },
+            onValueChangeFinished = {
+              sliderStartState?.let { prev ->
+                if (prev != cropState) {
+                  undoStack = (undoStack + prev).takeLast(25)
+                  redoStack = emptyList()
+                }
+              }
+              sliderStartState = null
+            },
+            valueRange = 0.1f..1f,
+          )
+          Slider(
+            value = cropState.heightFrac,
+            onValueChange = {
+              if (sliderStartState == null) sliderStartState = cropState
+              cropState = cropState.copy(heightFrac = it.coerceAtMost(1f - cropState.topFrac))
+            },
+            onValueChangeFinished = {
+              sliderStartState?.let { prev ->
+                if (prev != cropState) {
+                  undoStack = (undoStack + prev).takeLast(25)
+                  redoStack = emptyList()
+                }
+              }
+              sliderStartState = null
+            },
+            valueRange = 0.1f..1f,
+          )
           FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            OmniOutlinedButton(onClick = { rotation = (rotation + 90f) % 360f }) { Text("Rotate 90°") }
-            OmniOutlinedButton(onClick = { flipH = !flipH }) { Text("Flip H") }
-            OmniOutlinedButton(onClick = { flipV = !flipV }) { Text("Flip V") }
-            TextButton(onClick = {
-              leftFrac = 0.1f; topFrac = 0.1f; widthFrac = 0.8f; heightFrac = 0.8f; rotation = 0f; flipH = false; flipV = false
-            }) { Text("Reset") }
+            OmniOutlinedButton(enabled = undoStack.isNotEmpty(), onClick = {
+              val prev = undoStack.last()
+              undoStack = undoStack.dropLast(1)
+              redoStack = redoStack + cropState
+              cropState = prev
+            }) { Text("Undo") }
+            OmniOutlinedButton(enabled = redoStack.isNotEmpty(), onClick = {
+              val next = redoStack.last()
+              redoStack = redoStack.dropLast(1)
+              undoStack = undoStack + cropState
+              cropState = next
+            }) { Text("Redo") }
+            OmniOutlinedButton(onClick = { commitChange(cropState.copy(rotation = (cropState.rotation + 90f) % 360f)) }) { Text("Rotate 90°") }
+            OmniOutlinedButton(onClick = { commitChange(cropState.copy(flipH = !cropState.flipH)) }) { Text("Flip H") }
+            OmniOutlinedButton(onClick = { commitChange(cropState.copy(flipV = !cropState.flipV)) }) { Text("Flip V") }
+            TextButton(onClick = { commitChange(CropTransformState()) }) { Text("Reset") }
           }
           Spacer(Modifier.height(8.dp))
           OmniButton(onClick = {
             isProcessing = true
             scope.launch(Dispatchers.Default) {
-              val cropped = ImageProcessingEngine.cropAndTransform(bmp, leftFrac, topFrac, widthFrac, heightFrac, rotation, flipH, flipV)
+              val cropped = ImageProcessingEngine.cropAndTransform(
+                bmp,
+                cropState.leftFrac,
+                cropState.topFrac,
+                cropState.widthFrac,
+                cropState.heightFrac,
+                cropState.rotation,
+                cropState.flipH,
+                cropState.flipV,
+              )
               val bytes = ImageProcessingEngine.compressBitmap(cropped, ImageOutputFormat.PNG, 100)
               val res = ImageProcessingEngine.saveBytesToDownloadsOrPictures(context, bytes, "omnikit_crop_${System.currentTimeMillis()}.png", "image/png", true)
               withContext(Dispatchers.Main) {
@@ -602,6 +1069,7 @@ fun ImageCropperScreen() {
   }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ImageBase64Screen() {
   val context = LocalContext.current
@@ -611,6 +1079,25 @@ fun ImageBase64Screen() {
   var decodedBmp by remember { mutableStateOf<Bitmap?>(null) }
   var isProcessing by remember { mutableStateOf(false) }
   var error by remember { mutableStateOf<String?>(null) }
+
+  val exportTxtLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/plain")) { uri ->
+    if (uri != null) {
+      scope.launch(Dispatchers.IO) {
+        val res = runCatching {
+          context.contentResolver.openOutputStream(uri)?.use { out ->
+            out.write(base64Text.toByteArray(Charsets.UTF_8))
+          } ?: error("Cannot open output stream")
+        }
+        withContext(Dispatchers.Main) {
+          Toast.makeText(
+            context,
+            if (res.isSuccess) "Exported Base64 .TXT file" else "Export failed: ${res.exceptionOrNull()?.message}",
+            Toast.LENGTH_SHORT,
+          ).show()
+        }
+      }
+    }
+  }
 
   Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
     OmniSegmentedControl(
@@ -637,7 +1124,7 @@ fun ImageBase64Screen() {
           if (base64Text.length > 100_000) {
             OmniBannerCard(
               title = "Large Output (${base64Text.length / 1024} KB)",
-              message = "Clipboard size limits may apply on some devices for very large Data URIs.",
+              message = "Use Export .TXT to save large Base64 payloads safely without Android clipboard limits.",
               kind = OmniBannerKind.WARNING,
             )
             Spacer(Modifier.height(8.dp))
@@ -647,9 +1134,11 @@ fun ImageBase64Screen() {
             style = OmniTextStyles.monoCode(MaterialTheme.typography.bodySmall),
           )
           Spacer(Modifier.height(8.dp))
-          Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+          FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             OmniButton(onClick = { copyToClipboard(context, "Image Base64", base64Text) }) { Text("Copy Base64") }
             OmniOutlinedButton(onClick = { copyToClipboard(context, "Data URI", "data:image/png;base64,$base64Text") }) { Text("Copy Data URI") }
+            OmniOutlinedButton(onClick = { exportTxtLauncher.launch("omnikit_image_base64.txt") }) { Text("Export .TXT") }
+            OmniOutlinedButton(onClick = { shareTextContent(context, "Image Base64", base64Text) }) { Text("Share") }
           }
         }
       }

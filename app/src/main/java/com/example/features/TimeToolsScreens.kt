@@ -2,7 +2,9 @@ package com.example.features
 
 import android.Manifest
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Build
+import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
@@ -63,6 +65,8 @@ import com.example.core.design.OmniProgressRing
 import com.example.core.design.OmniSectionHeader
 import com.example.core.design.OmniTextStyles
 import com.example.core.design.copyToClipboard
+import com.example.core.design.shareFileBytes
+import com.example.core.design.shareTextContent
 import com.example.domain.MathStatsFinanceEngine
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
@@ -345,24 +349,59 @@ fun StopwatchScreen(vm: MainViewModel) {
 
     if (splitDurations.isNotEmpty()) {
       item {
-        OmniCard {
-          Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            Column {
-              Text("Laps: ${splitDurations.size}", fontWeight = FontWeight.Bold)
-              if (bestLap != null && avgLap != null) {
-                Text(
-                  "Best: ${formatStopwatchMs(bestLap)}  |  Avg: ${formatStopwatchMs(avgLap)}",
-                  style = MaterialTheme.typography.bodySmall,
-                )
-              }
+        val lapsReport = splitDurations.mapIndexed { idx, split ->
+          val lapNo = splitDurations.size - idx
+          "Lap #$lapNo: split=${formatStopwatchMs(split)}, total=${formatStopwatchMs(state.lapsMs[idx])}"
+        }.joinToString("\n")
+        val lapsCsv = buildString {
+          appendLine("Lap,Split,Total")
+          splitDurations.forEachIndexed { idx, split ->
+            val lapNo = splitDurations.size - idx
+            appendLine("$lapNo,${formatStopwatchMs(split)},${formatStopwatchMs(state.lapsMs[idx])}")
+          }
+        }
+        val csvExporter = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { uri: Uri? ->
+          if (uri != null) {
+            runCatching {
+              context.contentResolver.openOutputStream(uri)?.use { out ->
+                out.write(lapsCsv.toByteArray(Charsets.UTF_8))
+              } ?: error("Unable to open output stream")
+            }.onSuccess {
+              Toast.makeText(context, "Exported stopwatch laps CSV", Toast.LENGTH_SHORT).show()
+            }.onFailure { err ->
+              Toast.makeText(context, "Export failed: ${err.message}", Toast.LENGTH_SHORT).show()
             }
-            TextButton(onClick = {
-              val export = splitDurations.mapIndexed { idx, split ->
-                val lapNo = splitDurations.size - idx
-                "Lap $lapNo: split=${formatStopwatchMs(split)}, total=${formatStopwatchMs(state.lapsMs[idx])}"
-              }.joinToString("\n")
-              copyToClipboard(context, "Stopwatch Laps", export)
-            }) { Text("Copy Laps") }
+          }
+        }
+
+        OmniCard {
+          Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+              Column {
+                Text("Laps: ${splitDurations.size}", fontWeight = FontWeight.Bold)
+                if (bestLap != null && avgLap != null) {
+                  Text(
+                    "Best: ${formatStopwatchMs(bestLap)}  |  Avg: ${formatStopwatchMs(avgLap)}",
+                    style = MaterialTheme.typography.bodySmall,
+                  )
+                }
+              }
+              TextButton(onClick = { copyToClipboard(context, "Stopwatch Laps", lapsReport) }) { Text("Copy Laps") }
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+              OmniOutlinedButton(
+                onClick = { shareTextContent(context, "Stopwatch Laps", lapsReport) },
+                modifier = Modifier.weight(1f),
+              ) { Text("Share") }
+              OmniOutlinedButton(
+                onClick = { csvExporter.launch("stopwatch_laps.csv") },
+                modifier = Modifier.weight(1f),
+              ) { Text("Export CSV") }
+              OmniOutlinedButton(
+                onClick = { shareFileBytes(context, "stopwatch_laps.csv", "text/csv", lapsCsv.toByteArray(Charsets.UTF_8), "Stopwatch Laps CSV") },
+                modifier = Modifier.weight(1f),
+              ) { Text("Share CSV") }
+            }
           }
         }
       }

@@ -20,6 +20,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.FilterChip
@@ -49,6 +50,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.core.design.LocalSemanticColors
 import com.example.core.design.MotionPreset
 import com.example.core.design.OmniAnimatedResultText
@@ -65,13 +67,16 @@ import com.example.core.design.copyToClipboard
 import com.example.core.design.rememberOmniFeedback
 import com.example.core.design.rememberOmniMotion
 import com.example.domain.RandomEngine
+import org.json.JSONArray
+import org.json.JSONObject
 import kotlin.math.roundToInt
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun BasicDiceScreen() {
+fun BasicDiceScreen(vm: MainViewModel) {
   val motion = rememberOmniMotion()
   val feedback = rememberOmniFeedback()
+  val presets by vm.generatorPresets("DICE").collectAsStateWithLifecycle()
   var sides by remember { mutableIntStateOf(6) }
   var diceCount by remember { mutableIntStateOf(2) }
   var rollTrigger by remember { mutableIntStateOf(0) }
@@ -100,13 +105,45 @@ fun BasicDiceScreen() {
       Spacer(Modifier.height(8.dp))
       Text("Dice count: $diceCount")
       Slider(value = diceCount.toFloat(), onValueChange = { diceCount = it.roundToInt() }, valueRange = 1f..10f, steps = 8)
-      OmniButton(onClick = {
-        feedback.performSuccess()
-        val rolled = List(diceCount) { RandomEngine.rollFairDie(sides) }
-        latestRolls = rolled
-        rollTrigger++
-        history = (listOf("${diceCount}×D$sides → ${rolled.joinToString(", ")} (Sum ${rolled.sum()})") + history).take(20)
-      }, modifier = Modifier.fillMaxWidth()) { Text("Roll ${diceCount}×D$sides") }
+      Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        OmniButton(onClick = {
+          feedback.performSuccess()
+          val rolled = List(diceCount) { RandomEngine.rollFairDie(sides) }
+          latestRolls = rolled
+          rollTrigger++
+          history = (listOf("${diceCount}×D$sides → ${rolled.joinToString(", ")} (Sum ${rolled.sum()})") + history).take(20)
+        }, modifier = Modifier.weight(1f)) { Text("Roll ${diceCount}×D$sides") }
+        OmniOutlinedButton(onClick = {
+          val json = JSONObject().put("sides", sides).put("qty", diceCount).put("loaded", false).toString()
+          vm.saveGeneratorPreset("DICE", "${diceCount}×D$sides", json)
+        }) { Text("Save Preset") }
+      }
+    }
+
+    if (presets.isNotEmpty()) {
+      OmniCard {
+        OmniSectionHeader("Saved Dice Presets")
+        Spacer(Modifier.height(6.dp))
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+          presets.forEach { p ->
+            FilterChip(
+              selected = false,
+              onClick = {
+                runCatching { JSONObject(p.payloadJson) }.getOrNull()?.let { obj ->
+                  sides = obj.optInt("sides", 6).coerceIn(2, 100)
+                  diceCount = obj.optInt("qty", 2).coerceIn(1, 10)
+                }
+              },
+              label = { Text(p.name) },
+              trailingIcon = {
+                IconButton(onClick = { vm.deleteGeneratorPreset(p.id) }) {
+                  Icon(Icons.Default.Delete, contentDescription = "Delete preset")
+                }
+              },
+            )
+          }
+        }
+      }
     }
 
     OmniCard {
@@ -146,8 +183,9 @@ fun BasicDiceScreen() {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun AdvancedDiceScreen() {
+fun AdvancedDiceScreen(vm: MainViewModel) {
   val sem = LocalSemanticColors.current
+  val presets by vm.generatorPresets("DICE").collectAsStateWithLifecycle()
   var sidesStr by remember { mutableStateOf("6") }
   val sides = (sidesStr.toIntOrNull() ?: 6).coerceIn(2, 20)
   var qty by remember { mutableIntStateOf(1) }
@@ -191,6 +229,49 @@ fun AdvancedDiceScreen() {
         FilterChip(selected = false, onClick = {
           weights = List(sides) { 100f / sides }
         }, label = { Text("Equalize Weights") })
+        FilterChip(selected = false, onClick = {
+          val wArr = JSONArray().apply { weights.forEach { put(it.toDouble()) } }
+          val json = JSONObject()
+            .put("sides", sides)
+            .put("qty", qty)
+            .put("loaded", loadedMode)
+            .put("weights", wArr)
+            .toString()
+          val label = "${qty}×D$sides${if (loadedMode) " (Loaded)" else ""}"
+          vm.saveGeneratorPreset("DICE", label, json)
+        }, label = { Text("+ Save Preset") })
+      }
+    }
+
+    if (presets.isNotEmpty()) {
+      OmniCard {
+        OmniSectionHeader("Saved Dice Presets")
+        Spacer(Modifier.height(6.dp))
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+          presets.forEach { p ->
+            FilterChip(
+              selected = false,
+              onClick = {
+                runCatching { JSONObject(p.payloadJson) }.getOrNull()?.let { obj ->
+                  val s = obj.optInt("sides", 6).coerceIn(2, 20)
+                  sidesStr = s.toString()
+                  qty = obj.optInt("qty", 1).coerceIn(1, 20)
+                  loadedMode = obj.optBoolean("loaded", false)
+                  val arr = obj.optJSONArray("weights")
+                  if (arr != null && arr.length() == s) {
+                    weights = List(s) { idx -> arr.optDouble(idx, 100.0 / s).toFloat() }
+                  }
+                }
+              },
+              label = { Text(p.name) },
+              trailingIcon = {
+                IconButton(onClick = { vm.deleteGeneratorPreset(p.id) }) {
+                  Icon(Icons.Default.Delete, contentDescription = "Delete preset")
+                }
+              },
+            )
+          }
+        }
       }
     }
 
@@ -233,10 +314,12 @@ fun AdvancedDiceScreen() {
   }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun BasicCoinScreen() {
+fun BasicCoinScreen(vm: MainViewModel) {
   val motion = rememberOmniMotion()
   val feedback = rememberOmniFeedback()
+  val presets by vm.generatorPresets("COIN").collectAsStateWithLifecycle()
   var flipCount by remember { mutableIntStateOf(1) }
   var trigger by remember { mutableIntStateOf(0) }
   var lastFlip by remember { mutableStateOf(RandomEngine.CoinSide.HEADS) }
@@ -268,17 +351,47 @@ fun BasicCoinScreen() {
         Spacer(Modifier.height(12.dp))
         Text("Flips per tap: $flipCount", style = OmniTextStyles.tabularBody(MaterialTheme.typography.bodyMedium))
         Slider(value = flipCount.toFloat(), onValueChange = { flipCount = it.roundToInt() }, valueRange = 1f..20f)
-        OmniButton(onClick = {
-          feedback.performSuccess()
-          val flips = List(flipCount) { RandomEngine.flipCoin(0.5) }
-          lastFlip = flips.last()
-          val h = flips.count { it == RandomEngine.CoinSide.HEADS }
-          val t = flips.size - h
-          headsTotal += h
-          tailsTotal += t
-          trigger++
-          history = (listOf("${flips.size}× → ${h}H / ${t}T") + history).take(15)
-        }, modifier = Modifier.fillMaxWidth()) { Text("Flip Coin (Fair 50/50)") }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+          OmniButton(onClick = {
+            feedback.performSuccess()
+            val flips = List(flipCount) { RandomEngine.flipCoin(0.5) }
+            lastFlip = flips.last()
+            val h = flips.count { it == RandomEngine.CoinSide.HEADS }
+            val t = flips.size - h
+            headsTotal += h
+            tailsTotal += t
+            trigger++
+            history = (listOf("${flips.size}× → ${h}H / ${t}T") + history).take(15)
+          }, modifier = Modifier.weight(1f)) { Text("Flip Fair Coin") }
+          OmniOutlinedButton(onClick = {
+            val json = JSONObject().put("biased", false).put("headsPct", 50).put("count", flipCount).toString()
+            vm.saveGeneratorPreset("COIN", "Fair ×$flipCount", json)
+          }) { Text("Save Preset") }
+        }
+      }
+    }
+    if (presets.isNotEmpty()) {
+      OmniCard {
+        OmniSectionHeader("Saved Coin Presets")
+        Spacer(Modifier.height(6.dp))
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+          presets.forEach { p ->
+            FilterChip(
+              selected = false,
+              onClick = {
+                runCatching { JSONObject(p.payloadJson) }.getOrNull()?.let { obj ->
+                  flipCount = obj.optInt("count", 1).coerceIn(1, 20)
+                }
+              },
+              label = { Text(p.name) },
+              trailingIcon = {
+                IconButton(onClick = { vm.deleteGeneratorPreset(p.id) }) {
+                  Icon(Icons.Default.Delete, contentDescription = "Delete preset")
+                }
+              },
+            )
+          }
+        }
       }
     }
     val total = (headsTotal + tailsTotal).coerceAtLeast(1)
@@ -290,9 +403,11 @@ fun BasicCoinScreen() {
   }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun AdvancedCoinScreen() {
+fun AdvancedCoinScreen(vm: MainViewModel) {
   val sem = LocalSemanticColors.current
+  val presets by vm.generatorPresets("COIN").collectAsStateWithLifecycle()
   var biasedMode by remember { mutableStateOf(true) }
   var headsPct by remember { mutableFloatStateOf(70f) }
   var flipCount by remember { mutableIntStateOf(10) }
@@ -329,14 +444,47 @@ fun AdvancedCoinScreen() {
       }
       Text("Multi-flip batch: $flipCount")
       Slider(value = flipCount.toFloat(), onValueChange = { flipCount = it.roundToInt() }, valueRange = 1f..50f)
-      OmniButton(onClick = {
-        val flips = List(flipCount) { RandomEngine.flipCoin(effectiveHeadsProb) }
-        val h = flips.count { it == RandomEngine.CoinSide.HEADS }
-        val t = flips.size - h
-        headsTotal += h
-        tailsTotal += t
-        lastBatch = "${if (biasedMode) "[BIASED ${headsPct.roundToInt()}/${(100 - headsPct).roundToInt()}] " else "[FAIR] "}Batch: $h Heads, $t Tails"
-      }, modifier = Modifier.fillMaxWidth()) { Text("Flip $flipCount×") }
+      Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        OmniButton(onClick = {
+          val flips = List(flipCount) { RandomEngine.flipCoin(effectiveHeadsProb) }
+          val h = flips.count { it == RandomEngine.CoinSide.HEADS }
+          val t = flips.size - h
+          headsTotal += h
+          tailsTotal += t
+          lastBatch = "${if (biasedMode) "[BIASED ${headsPct.roundToInt()}/${(100 - headsPct).roundToInt()}] " else "[FAIR] "}Batch: $h Heads, $t Tails"
+        }, modifier = Modifier.weight(1f)) { Text("Flip $flipCount×") }
+        OmniOutlinedButton(onClick = {
+          val json = JSONObject().put("biased", biasedMode).put("headsPct", headsPct.roundToInt()).put("count", flipCount).toString()
+          val name = "${if (biasedMode) "${headsPct.roundToInt()}%H" else "Fair"} ×$flipCount"
+          vm.saveGeneratorPreset("COIN", name, json)
+        }) { Text("Save Preset") }
+      }
+    }
+    if (presets.isNotEmpty()) {
+      OmniCard {
+        OmniSectionHeader("Saved Coin Presets")
+        Spacer(Modifier.height(6.dp))
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+          presets.forEach { p ->
+            FilterChip(
+              selected = false,
+              onClick = {
+                runCatching { JSONObject(p.payloadJson) }.getOrNull()?.let { obj ->
+                  biasedMode = obj.optBoolean("biased", false)
+                  headsPct = obj.optDouble("headsPct", 50.0).toFloat().coerceIn(0f, 100f)
+                  flipCount = obj.optInt("count", 10).coerceIn(1, 50)
+                }
+              },
+              label = { Text(p.name) },
+              trailingIcon = {
+                IconButton(onClick = { vm.deleteGeneratorPreset(p.id) }) {
+                  Icon(Icons.Default.Delete, contentDescription = "Delete preset")
+                }
+              },
+            )
+          }
+        }
+      }
     }
     OmniCard {
       if (lastBatch.isNotEmpty()) Text(lastBatch, fontWeight = FontWeight.Bold, color = if (biasedMode) sem.warning else MaterialTheme.colorScheme.primary)

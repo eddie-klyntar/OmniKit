@@ -1,5 +1,9 @@
 package com.example.features
 
+import android.net.Uri
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -50,6 +54,7 @@ import com.example.core.design.OmniSectionHeader
 import com.example.core.design.OmniSegmentedControl
 import com.example.core.design.OmniTextStyles
 import com.example.core.design.copyToClipboard
+import com.example.core.design.shareTextContent
 import com.example.domain.EncodingEngine
 import com.example.domain.LoremIpsumDataset
 import com.example.domain.LoremUnit
@@ -59,9 +64,48 @@ import com.example.domain.TextReverseMode
 import com.example.domain.UnicodeTextStyle
 
 @Composable
+private fun rememberTextFileSaver(): (suggestedFileName: String, content: String) -> Unit {
+  val context = LocalContext.current
+  var pendingContent by remember { mutableStateOf("") }
+  val launcher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/plain")) { uri: Uri? ->
+    if (uri != null) {
+      runCatching {
+        context.contentResolver.openOutputStream(uri)?.use { out ->
+          out.write(pendingContent.toByteArray(Charsets.UTF_8))
+        } ?: error("Unable to open output stream")
+      }.onSuccess {
+        Toast.makeText(context, "Exported text file", Toast.LENGTH_SHORT).show()
+      }.onFailure { err ->
+        Toast.makeText(context, "Export failed: ${err.message}", Toast.LENGTH_SHORT).show()
+      }
+    }
+  }
+  return { name, content ->
+    pendingContent = content
+    launcher.launch(name)
+  }
+}
+
+@Composable
 fun WordCounterScreen() {
+  val context = LocalContext.current
+  val exportTextFile = rememberTextFileSaver()
   var text by remember { mutableStateOf("OmniKit processes all text locally on your device for instant privacy-first statistics.") }
   val stats = remember(text) { TextEngine.analyzeStats(text) }
+  val summaryText = remember(stats) {
+    buildString {
+      appendLine("OmniKit Word Counter Report")
+      appendLine("Words: ${stats.words}")
+      appendLine("Characters (with spaces): ${stats.charsWithSpaces}")
+      appendLine("Characters (no spaces): ${stats.charsWithoutSpaces}")
+      appendLine("Sentences: ${stats.sentences}")
+      appendLine("Paragraphs: ${stats.paragraphs}")
+      appendLine("Lines: ${stats.lines}")
+      appendLine("UTF-8 Bytes: ${stats.utf8Bytes}")
+      appendLine("Reading Time (~200 wpm): ${stats.readingSeconds} sec")
+      append("Speaking Time (~130 wpm): ${stats.speakingSeconds} sec")
+    }
+  }
 
   Column(
     modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
@@ -75,7 +119,11 @@ fun WordCounterScreen() {
         minLines = 5,
         modifier = Modifier.fillMaxWidth(),
       )
-      Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+      Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+          TextButton(onClick = { shareTextContent(context, "Word Counter Report", summaryText) }) { Text("Share Report") }
+          TextButton(onClick = { exportTextFile("word_count_report.txt", summaryText) }) { Text("Export TXT") }
+        }
         TextButton(onClick = { text = "" }) { Text("Clear") }
       }
     }
@@ -218,7 +266,10 @@ fun TextReverserScreen() {
 
 @Composable
 fun FindAndReplaceScreen() {
-  var text by remember { mutableStateOf("The quick brown fox jumps over the lazy dog. The fox is quick.") }
+  val context = LocalContext.current
+  val exportTextFile = rememberTextFileSaver()
+  val initialText = remember { "The quick brown fox jumps over the lazy dog. The fox is quick." }
+  var text by remember { mutableStateOf(initialText) }
   var undoStack by remember { mutableStateOf(listOf<String>()) }
   var search by remember { mutableStateOf("fox") }
   var replace by remember { mutableStateOf("otter") }
@@ -297,6 +348,10 @@ fun FindAndReplaceScreen() {
           text = undoStack.last()
           undoStack = undoStack.dropLast(1)
         }) { Text("Undo") }
+        OmniOutlinedButton(enabled = text != initialText, onClick = {
+          undoStack = undoStack + text
+          text = initialText
+        }) { Text("Restore Original") }
       }
     }
 
@@ -308,6 +363,12 @@ fun FindAndReplaceScreen() {
 
     OmniCard {
       OutlinedTextField(value = text, onValueChange = { text = it }, label = { Text("Edit Source Text") }, minLines = 4, modifier = Modifier.fillMaxWidth())
+      Spacer(Modifier.height(8.dp))
+      Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        OmniOutlinedButton(onClick = { copyToClipboard(context, "Updated Text", text) }) { Text("Copy") }
+        OmniOutlinedButton(onClick = { shareTextContent(context, "Updated Text", text) }) { Text("Share") }
+        OmniOutlinedButton(onClick = { exportTextFile("find_replace_output.txt", text) }) { Text("Export TXT") }
+      }
     }
   }
 }
@@ -375,20 +436,74 @@ fun LoremIpsumScreen() {
 // ===== ADDITIONAL TEXT UTILITIES (12) =====
 @Composable
 fun TextByteSizeScreen() {
+  val context = LocalContext.current
+  val exportTextFile = rememberTextFileSaver()
   var text by remember { mutableStateOf("OmniKit 🚀 नमस्ते") }
-  val sizes = remember(text) { TextEngine.byteSizes(text) }
+  val encodings = remember(text) { TextEngine.inspectByteEncodings(text) }
+  val graphemeCount = remember(text) { TextEngine.countGraphemes(text) }
+  val codePointCount = remember(text) { text.codePointCount(0, text.length) }
+  val lossyEncodings = remember(encodings) { encodings.filter { it.lossyCharCount > 0 } }
+  val report = remember(text, encodings, graphemeCount, codePointCount) {
+    buildString {
+      appendLine("Text Byte & Encoding Report")
+      appendLine("Grapheme Clusters: $graphemeCount")
+      appendLine("Unicode Code Points: $codePointCount")
+      appendLine("UTF-16 Code Units: ${text.length}")
+      encodings.forEach { info ->
+        val note = if (info.lossyCharCount > 0) " (${info.lossyCharCount} unrepresentable -> replaced with '?')" else ""
+        appendLine("${info.encoding}: ${info.bytes} bytes$note")
+      }
+    }.trimEnd()
+  }
+
   Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-    OmniCard { OutlinedTextField(value = text, onValueChange = { text = it }, label = { Text("Input text") }, minLines = 3, modifier = Modifier.fillMaxWidth()) }
-    sizes.forEach { (enc, bytes) -> OmniCopyRow(enc, "$bytes bytes", isMonospace = true) }
+    OmniCard {
+      OutlinedTextField(value = text, onValueChange = { text = it }, label = { Text("Input text") }, minLines = 3, modifier = Modifier.fillMaxWidth())
+      Spacer(Modifier.height(8.dp))
+      Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        OmniOutlinedButton(onClick = { shareTextContent(context, "Text Byte Sizes", report) }) { Text("Share") }
+        OmniOutlinedButton(onClick = { exportTextFile("byte_sizes.txt", report) }) { Text("Export TXT") }
+      }
+    }
+    if (lossyEncodings.isNotEmpty()) {
+      OmniBannerCard(
+        title = "Lossy Character Encoding Detected",
+        message = lossyEncodings.joinToString("\n") { "${it.encoding}: ${it.lossyCharCount} character(s) cannot be represented and would become '?'." },
+        kind = OmniBannerKind.WARNING,
+      )
+    }
+    OmniCard {
+      OmniCopyRow("Grapheme Clusters (User-Perceived)", "$graphemeCount", isMonospace = true)
+      Spacer(Modifier.height(6.dp))
+      OmniCopyRow("Unicode Code Points", "$codePointCount", isMonospace = true)
+      Spacer(Modifier.height(6.dp))
+      OmniCopyRow("UTF-16 Code Units (String.length)", "${text.length}", isMonospace = true)
+    }
+    encodings.forEach { info ->
+      val value = if (info.lossyCharCount > 0) "${info.bytes} bytes (${info.lossyCharCount} lossy)" else "${info.bytes} bytes"
+      OmniCopyRow(info.encoding, value, isMonospace = true)
+    }
   }
 }
 
 @Composable
 fun TextDiffScreen() {
+  val context = LocalContext.current
+  val exportTextFile = rememberTextFileSaver()
   val sem = LocalSemanticColors.current
   var left by remember { mutableStateOf("Line 1: Welcome\nLine 2: Old text\nLine 3: Stay same") }
   var right by remember { mutableStateOf("Line 1: Welcome\nLine 2: Updated text\nLine 3: Stay same\nLine 4: Added line") }
   val diff = remember(left, right) { TextEngine.diffLines(left, right) }
+  val diffText = remember(diff) {
+    diff.joinToString("\n") { line ->
+      val prefix = when (line.op) {
+        TextEngine.DiffOp.ADDED -> "+ "
+        TextEngine.DiffOp.REMOVED -> "- "
+        TextEngine.DiffOp.SAME -> "  "
+      }
+      "$prefix${line.text}"
+    }
+  }
   Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
     OmniCard {
       OutlinedTextField(value = left, onValueChange = { left = it }, label = { Text("Original Text") }, minLines = 3, modifier = Modifier.fillMaxWidth())
@@ -396,7 +511,15 @@ fun TextDiffScreen() {
       OutlinedTextField(value = right, onValueChange = { right = it }, label = { Text("Modified Text") }, minLines = 3, modifier = Modifier.fillMaxWidth())
     }
     OmniCard {
-      OmniSectionHeader("Diff Output")
+      OmniSectionHeader(
+        title = "Diff Output",
+        action = {
+          Row {
+            TextButton(onClick = { shareTextContent(context, "Text Diff", diffText) }) { Text("Share") }
+            TextButton(onClick = { exportTextFile("text_diff.txt", diffText) }) { Text("Export") }
+          }
+        },
+      )
       Spacer(Modifier.height(6.dp))
       diff.forEach { line ->
         val (prefix, bg) = when (line.op) {
@@ -417,6 +540,8 @@ fun TextDiffScreen() {
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun LineSorterScreen() {
+  val context = LocalContext.current
+  val exportTextFile = rememberTextFileSaver()
   var text by remember { mutableStateOf("Banana\napple\n10\n2\nCherry") }
   var mode by remember { mutableStateOf(TextEngine.SortMode.ALPHA_ASC) }
   var ignoreCase by remember { mutableStateOf(true) }
@@ -430,12 +555,19 @@ fun LineSorterScreen() {
       Text("Ignore case")
       Switch(checked = ignoreCase, onCheckedChange = { ignoreCase = it })
     }
-    OmniCopyRow("Sorted Output", sorted)
+    OmniCopyRow(
+      label = "Sorted Output",
+      value = sorted,
+      onShare = { shareTextContent(context, "Sorted Lines", sorted) },
+      onExport = { exportTextFile("sorted_lines.txt", sorted) },
+    )
   }
 }
 
 @Composable
 fun LineDeduplicatorScreen() {
+  val context = LocalContext.current
+  val exportTextFile = rememberTextFileSaver()
   var text by remember { mutableStateOf("apple\nbanana\nApple\ncherry\nbanana") }
   var ignoreCase by remember { mutableStateOf(true) }
   var trimFirst by remember { mutableStateOf(true) }
@@ -450,12 +582,19 @@ fun LineDeduplicatorScreen() {
         Text("Trim whitespace"); Switch(checked = trimFirst, onCheckedChange = { trimFirst = it })
       }
     }
-    OmniCopyRow("Unique Lines ($removed duplicates removed)", out)
+    OmniCopyRow(
+      label = "Unique Lines ($removed duplicates removed)",
+      value = out,
+      onShare = { shareTextContent(context, "Unique Lines", out) },
+      onExport = { exportTextFile("unique_lines.txt", out) },
+    )
   }
 }
 
 @Composable
 fun WhitespaceCleanerScreen() {
+  val context = LocalContext.current
+  val exportTextFile = rememberTextFileSaver()
   var text by remember { mutableStateOf("  Hello\t\tworld   \n\n\n  Next   line  ") }
   var collapse by remember { mutableStateOf(true) }
   var tabs by remember { mutableStateOf(true) }
@@ -470,7 +609,12 @@ fun WhitespaceCleanerScreen() {
       Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) { Text("Trim lines"); Switch(checked = trim, onCheckedChange = { trim = it }) }
       Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) { Text("Remove blank lines"); Switch(checked = blanks, onCheckedChange = { blanks = it }) }
     }
-    OmniCopyRow("Cleaned Text", cleaned)
+    OmniCopyRow(
+      label = "Cleaned Text",
+      value = cleaned,
+      onShare = { shareTextContent(context, "Cleaned Text", cleaned) },
+      onExport = { exportTextFile("cleaned_text.txt", cleaned) },
+    )
   }
 }
 

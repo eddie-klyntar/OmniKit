@@ -61,9 +61,6 @@ data class ContributorProfile(
 }
 
 object ContributorDirectory {
-  const val FICTIONAL_DISCLAIMER =
-    "Note: The contributor directory below consists of fictional project personas representing OmniKit's engineering, design, testing, and documentation disciplines. They do not represent real-world external individuals, employment histories, or third-party endorsements."
-
   val contributors: List<ContributorProfile> = listOf(
     // Product and leadership
     ContributorProfile(
@@ -472,22 +469,22 @@ object ChangelogRegistry {
       versionName = "2.1",
       versionCode = 2,
       releaseDate = "2026-11-28",
-      channel = "Visual, Motion & Tactile Upgrade",
-      notes = "OmniKit V2.1 introduces a unified motion architecture, custom data visualizations, tactile audio/haptic controls, and visual polish across all 102 tools.",
+      channel = "Visual, Motion & Deep Functional Upgrade",
+      notes = "OmniKit V2.1 introduces a unified motion architecture, custom data visualizations, tactile audio/haptic controls, and deep functional refinements across all 102 tools.",
       added = listOf(
-        "4 selectable Motion Modes (Full, Balanced, Reduced, Minimal) plus tailored MotionPersonality profiles across all 50 Interface Styles.",
-        "Live Interactive Preview inside Appearance Playground alongside Haptic Intensity (Light, Medium, Strong) and subtle UI Sound Feedback controls.",
-        "Custom Canvas data visualizations (progress rings, donut charts, animated bar charts), OmniSegmentedControl, OmniBannerCard, and OmniEmptyState.",
-        "Per-tool dismissible onboarding hints and tabular/monospace numeric typography (OmniTextStyles) across calculators, formatters, and decoders.",
+        "Batch processing (up to 20 images) in Image Compressor, Resizer, and Format Converter plus Batch Multi-File Hashing with progress & cancellation.",
+        "Undo/Redo transform history in Image Cropper, Restore Original in Find & Replace, and multi-product (2–8) comparison in Unit Price Comparator.",
+        "Share & Storage Access Framework export (.CSV, .TXT, .JSON, .XML) across calculators, finance schedules, stopwatch laps, formatters, and decoders.",
+        "Persisted Room & DataStore presets for Dice, Coin, favourite unit pairs, and recent/favourite currencies alongside 4 Motion Modes and custom Canvas charts.",
       ),
       improvements = listOf(
-        "Smoothed 360-degree North compass wrap interpolation with cardinal N/E/S/W dial labels, level-lock glow ring, and multi-bar dB sound meter.",
-        "Added pinch-to-zoom/pan preview with Before/After toggle in Image Compressor and live gradient/WCAG visualizers in Colour Studio.",
-        "Added compact dashboard grid toggle, default preferences in Settings, and adaptive NavigationRail on tablets/foldables.",
+        "Extended Scientific Calculator (sinh/cosh/tanh, inverse trig, cbrt, exp, log2) with per-item history deletion and Settings decimal precision.",
+        "Grapheme cluster & lossy-encoding warnings (including UTF-32BE) in Text Byte Size, plus Settings 12h/24h & metric defaults across Time & Fuel tools.",
+        "Smoothed 360-degree North compass wrap interpolation, level-lock glow ring, multi-bar dB meter, and adaptive tablet NavigationRail.",
       ),
       fixes = listOf(
-        "Eliminated heading snap when rotating past 0/360 degrees in Digital Compass.",
-        "Improved Robolectric & unit test coverage for motion preferences, style presets, and changelog integrity.",
+        "Fixed scientific calculator exp() parsing collision with constant e, simple-interest monthly contributions, and XML XXE hardening.",
+        "Removed unnecessary fictional-team banners from About screens while preserving all 25 team profiles and expanded Robolectric/unit test suites.",
       ),
       knownLimitations = listOf(
         "AVIF encoding is not universally supported by Android's native Bitmap.CompressFormat across API 24+; WebP, PNG, and JPEG are encoded natively.",

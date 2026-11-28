@@ -2,6 +2,7 @@ package com.example
 
 import android.content.Context
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -83,7 +84,8 @@ class ExampleRobolectricTest {
     // Navigate into Team Directory sub-screen
     composeRule.onNodeWithTag("about_open_team").performScrollTo().performClick()
     composeRule.waitForIdle()
-    composeRule.onNodeWithText("Fictional Organizational Directory").assertIsDisplayed()
+    assertEquals(0, composeRule.onAllNodes(hasText("Fictional Organizational Directory")).fetchSemanticsNodes().size)
+    assertEquals(0, composeRule.onAllNodes(hasText("Fictional Persona")).fetchSemanticsNodes().size)
     composeRule.onNodeWithText("Adrian Mitchell").assertIsDisplayed()
     composeRule.onNodeWithTag("nav_back_button").performClick()
     composeRule.waitForIdle()
@@ -141,5 +143,36 @@ class ExampleRobolectricTest {
     composeRule.onNodeWithTag("settings_motion_FULL").performScrollTo().assertIsDisplayed()
     composeRule.onNodeWithTag("settings_motion_MINIMAL").performScrollTo().performClick()
     composeRule.waitForIdle()
+  }
+
+  @Test
+  fun `standard calculator scientific mode and precision toggle work`() {
+    dismissSplashAndOnboardingIfPresent()
+    composeRule.onNodeWithTag("home_search_bar").performClick()
+    composeRule.waitForIdle()
+    composeRule.onNodeWithTag("search_tools_input").performTextReplacement("scientific")
+    composeRule.waitForIdle()
+    composeRule.onNodeWithTag("search_results_list").performScrollToNode(hasTestTag("tool_row_standard_calculator"))
+    composeRule.onNodeWithTag("tool_row_standard_calculator").performClick()
+    composeRule.waitForIdle()
+
+    composeRule.onNodeWithTag("calc_mode_scientific").performClick()
+    composeRule.waitForIdle()
+    composeRule.onNodeWithText("DEG").assertIsDisplayed().performClick()
+    composeRule.waitForIdle()
+    composeRule.onNodeWithText("RAD").assertIsDisplayed()
+    composeRule.onNodeWithText("sinh(").assertExists()
+    composeRule.onNodeWithText("cbrt(").assertExists()
+    composeRule.onNodeWithText("4dp").performScrollTo().performClick()
+    composeRule.waitForIdle()
+    composeRule.onNodeWithText("8dp").performScrollTo().assertIsDisplayed()
+    composeRule.onNodeWithTag("calc_mode_standard").performClick()
+    composeRule.waitForIdle()
+    composeRule.onNodeWithTag("calc_key_7").performClick()
+    composeRule.onNodeWithTag("calc_key_+").performClick()
+    composeRule.onNodeWithTag("calc_key_8").performClick()
+    composeRule.onNodeWithTag("calc_key_=").performClick()
+    composeRule.waitForIdle()
+    composeRule.onNodeWithTag("calc_result_text").assertIsDisplayed().assertTextEquals("15")
   }
 }

@@ -3,7 +3,10 @@ package com.example.core.design
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import android.content.Intent
 import android.widget.Toast
+import androidx.core.content.FileProvider
+import java.io.File
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
@@ -40,6 +43,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.outlined.StarBorder
 import androidx.compose.material3.Button
@@ -86,6 +91,44 @@ fun copyToClipboard(context: Context, label: String, text: String) {
   val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
   cm.setPrimaryClip(ClipData.newPlainText(label, text))
   Toast.makeText(context, "Copied to clipboard", Toast.LENGTH_SHORT).show()
+}
+
+fun shareTextContent(context: Context, subject: String, text: String) {
+  if (text.isBlank()) {
+    Toast.makeText(context, "Nothing to share", Toast.LENGTH_SHORT).show()
+    return
+  }
+  val intent = Intent(Intent.ACTION_SEND).apply {
+    type = "text/plain"
+    putExtra(Intent.EXTRA_SUBJECT, subject)
+    putExtra(Intent.EXTRA_TEXT, text)
+  }
+  context.startActivity(Intent.createChooser(intent, subject).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+}
+
+fun shareFileBytes(
+  context: Context,
+  fileName: String,
+  mimeType: String,
+  bytes: ByteArray,
+  subject: String = fileName,
+) {
+  runCatching {
+    val dir = File(context.cacheDir, "exports").apply { mkdirs() }
+    val safeName = fileName.replace(Regex("[^a-zA-Z0-9._-]"), "_")
+    val outFile = File(dir, safeName)
+    outFile.writeBytes(bytes)
+    val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", outFile)
+    val intent = Intent(Intent.ACTION_SEND).apply {
+      type = mimeType
+      putExtra(Intent.EXTRA_SUBJECT, subject)
+      putExtra(Intent.EXTRA_STREAM, uri)
+      addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    }
+    context.startActivity(Intent.createChooser(intent, subject).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+  }.onFailure {
+    Toast.makeText(context, "Could not share file: ${it.message}", Toast.LENGTH_SHORT).show()
+  }
 }
 
 @Composable
@@ -572,6 +615,8 @@ fun OmniCopyRow(
   value: String,
   modifier: Modifier = Modifier,
   isMonospace: Boolean = false,
+  onShare: (() -> Unit)? = null,
+  onExport: (() -> Unit)? = null,
 ) {
   val context = LocalContext.current
   val feedback = rememberOmniFeedback()
@@ -610,24 +655,46 @@ fun OmniCopyRow(
         color = cs.onSurface,
       )
     }
-    IconButton(
-      onClick = {
-        feedback.performSuccess()
-        copyToClipboard(context, label, value)
-        copied = true
-      },
-      modifier = Modifier.testTag("copy_${label.lowercase().replace(' ', '_')}"),
-    ) {
-      AnimatedContent(
-        targetState = copied,
-        transitionSpec = { (fadeIn() + scaleIn(initialScale = 0.8f)).togetherWith(fadeOut() + scaleOut(targetScale = 0.8f)) },
-        label = "copy_check_icon",
-      ) { isCopied ->
-        Icon(
-          imageVector = if (isCopied) Icons.Default.Check else Icons.Default.ContentCopy,
-          contentDescription = if (isCopied) "$label copied" else "Copy $label",
-          tint = tintColor,
-        )
+    Row(verticalAlignment = Alignment.CenterVertically) {
+      if (onShare != null) {
+        IconButton(
+          onClick = {
+            feedback.performTap()
+            onShare()
+          },
+        ) {
+          Icon(Icons.Default.Share, contentDescription = "Share $label", tint = cs.primary)
+        }
+      }
+      if (onExport != null) {
+        IconButton(
+          onClick = {
+            feedback.performTap()
+            onExport()
+          },
+        ) {
+          Icon(Icons.Default.Download, contentDescription = "Export $label", tint = cs.primary)
+        }
+      }
+      IconButton(
+        onClick = {
+          feedback.performSuccess()
+          copyToClipboard(context, label, value)
+          copied = true
+        },
+        modifier = Modifier.testTag("copy_${label.lowercase().replace(' ', '_')}"),
+      ) {
+        AnimatedContent(
+          targetState = copied,
+          transitionSpec = { (fadeIn() + scaleIn(initialScale = 0.8f)).togetherWith(fadeOut() + scaleOut(targetScale = 0.8f)) },
+          label = "copy_check_icon",
+        ) { isCopied ->
+          Icon(
+            imageVector = if (isCopied) Icons.Default.Check else Icons.Default.ContentCopy,
+            contentDescription = if (isCopied) "$label copied" else "Copy $label",
+            tint = tintColor,
+          )
+        }
       }
     }
   }

@@ -4,17 +4,22 @@ import java.math.BigDecimal
 import java.math.MathContext
 import java.math.RoundingMode
 import kotlin.math.PI
+import kotlin.math.abs
 import kotlin.math.acos
 import kotlin.math.asin
 import kotlin.math.atan
 import kotlin.math.cos
+import kotlin.math.cosh
 import kotlin.math.exp
 import kotlin.math.ln
 import kotlin.math.log10
+import kotlin.math.log2
 import kotlin.math.pow
 import kotlin.math.sin
+import kotlin.math.sinh
 import kotlin.math.sqrt
 import kotlin.math.tan
+import kotlin.math.tanh
 
 object CalculatorEngine {
   data class EvalResult(
@@ -28,8 +33,7 @@ object CalculatorEngine {
       .replace("×", "*")
       .replace("÷", "/")
       .replace("−", "-")
-      .replace("π", PI.toString())
-      .replace("e", kotlin.math.E.toString())
+      .replace("π", "pi")
       .trim()
     require(expr.isNotEmpty()) { "Expression is empty" }
     val tokens = tokenize(expr)
@@ -210,16 +214,29 @@ object CalculatorEngine {
           val res = when (t.name) {
             "sqrt" -> { require(x >= 0) { "Square root of negative number" }; sqrt(x) }
             "cbrt" -> kotlin.math.cbrt(x)
-            "abs" -> kotlin.math.abs(x)
+            "abs" -> abs(x)
             "ln" -> { require(x > 0) { "Logarithm domain error" }; ln(x) }
             "log" -> { require(x > 0) { "Logarithm domain error" }; log10(x) }
+            "log2" -> { require(x > 0) { "Logarithm domain error" }; log2(x) }
             "exp" -> exp(x)
             "sin" -> sin(angle)
             "cos" -> cos(angle)
-            "tan" -> tan(angle)
-            "asin" -> if (useDegrees) Math.toDegrees(asin(x)) else asin(x)
-            "acos" -> if (useDegrees) Math.toDegrees(acos(x)) else acos(x)
+            "tan" -> {
+              require(abs(cos(angle)) > 1e-12) { "Tangent is undefined at odd multiples of 90° (π/2)" }
+              tan(angle)
+            }
+            "asin" -> {
+              require(x in -1.0..1.0) { "asin domain requires -1 ≤ x ≤ 1" }
+              if (useDegrees) Math.toDegrees(asin(x)) else asin(x)
+            }
+            "acos" -> {
+              require(x in -1.0..1.0) { "acos domain requires -1 ≤ x ≤ 1" }
+              if (useDegrees) Math.toDegrees(acos(x)) else acos(x)
+            }
             "atan" -> if (useDegrees) Math.toDegrees(atan(x)) else atan(x)
+            "sinh" -> sinh(x)
+            "cosh" -> cosh(x)
+            "tanh" -> tanh(x)
             else -> error("Unknown function '${t.name}'")
           }
           stack.addLast(res)

@@ -1,6 +1,7 @@
 package com.example.features
 
 import android.net.Uri
+import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.horizontalScroll
@@ -37,6 +38,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.core.design.OmniBannerCard
 import com.example.core.design.OmniBannerKind
 import com.example.core.design.OmniButton
@@ -46,11 +48,35 @@ import com.example.core.design.OmniOutlinedButton
 import com.example.core.design.OmniSectionHeader
 import com.example.core.design.OmniSegmentedControl
 import com.example.core.design.OmniTextStyles
+import com.example.core.design.shareTextContent
 import com.example.domain.CalculatorEngine
 import com.example.domain.FormatterEngine
 import com.example.domain.MathStatsFinanceEngine
 import kotlin.math.pow
 import kotlin.math.sqrt
+
+@Composable
+private fun rememberDevTextExporter(mimeType: String): (suggestedFileName: String, content: String) -> Unit {
+  val context = LocalContext.current
+  var pendingContent by remember { mutableStateOf("") }
+  val launcher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(mimeType)) { uri: Uri? ->
+    if (uri != null) {
+      runCatching {
+        context.contentResolver.openOutputStream(uri)?.use { out ->
+          out.write(pendingContent.toByteArray(Charsets.UTF_8))
+        } ?: error("Unable to open output stream")
+      }.onSuccess {
+        Toast.makeText(context, "Exported file", Toast.LENGTH_SHORT).show()
+      }.onFailure { err ->
+        Toast.makeText(context, "Export failed: ${err.message}", Toast.LENGTH_SHORT).show()
+      }
+    }
+  }
+  return { fileName, content ->
+    pendingContent = content
+    launcher.launch(fileName)
+  }
+}
 
 // ==========================================================
 // DEVELOPER & DATA TOOLS (8)
@@ -58,6 +84,8 @@ import kotlin.math.sqrt
 
 @Composable
 fun JsonFormatterScreen() {
+  val context = LocalContext.current
+  val exportJson = rememberDevTextExporter("application/json")
   var input by remember { mutableStateOf("{\"app\":\"OmniKit\",\"offline\":true,\"tools\":102}") }
   var indent by remember { mutableStateOf(2) }
   var minify by remember { mutableStateOf(false) }
@@ -100,7 +128,13 @@ fun JsonFormatterScreen() {
     result.onSuccess { formatted ->
       OmniBannerCard("Valid JSON", "Formatted and validated locally.", OmniBannerKind.SUCCESS)
       OmniCard {
-        OmniCopyRow("Formatted JSON", formatted, isMonospace = true)
+        OmniCopyRow(
+          label = "Formatted JSON",
+          value = formatted,
+          isMonospace = true,
+          onShare = { shareTextContent(context, "Formatted JSON", formatted) },
+          onExport = { exportJson("formatted.json", formatted) },
+        )
       }
     }.onFailure { err ->
       OmniBannerCard("Invalid JSON", err.message ?: "Syntax error in JSON input.", OmniBannerKind.ERROR)
@@ -110,6 +144,8 @@ fun JsonFormatterScreen() {
 
 @Composable
 fun XmlFormatterScreen() {
+  val context = LocalContext.current
+  val exportXml = rememberDevTextExporter("application/xml")
   var input by remember { mutableStateOf("<omnikit version=\"1.0\"><tool id=\"1\">Calculator</tool></omnikit>") }
   var indent by remember { mutableStateOf(2) }
   val result = remember(input, indent) { FormatterEngine.formatXml(input, indent) }
@@ -137,7 +173,13 @@ fun XmlFormatterScreen() {
     result.onSuccess { xml ->
       OmniBannerCard("Valid XML", "Formatted and validated locally.", OmniBannerKind.SUCCESS)
       OmniCard {
-        OmniCopyRow("Formatted XML", xml, isMonospace = true)
+        OmniCopyRow(
+          label = "Formatted XML",
+          value = xml,
+          isMonospace = true,
+          onShare = { shareTextContent(context, "Formatted XML", xml) },
+          onExport = { exportXml("formatted.xml", xml) },
+        )
       }
     }.onFailure { err ->
       OmniBannerCard("Invalid XML", err.message ?: "Syntax error in XML input.", OmniBannerKind.ERROR)
@@ -211,6 +253,8 @@ fun CsvViewerScreen() {
 
 @Composable
 fun CsvToJsonScreen() {
+  val context = LocalContext.current
+  val exportJson = rememberDevTextExporter("application/json")
   var csvText by remember { mutableStateOf("id,tool,status\n1,JSON,Ready\n2,CSV,Ready") }
   var delimiter by remember { mutableStateOf(',') }
   val jsonResult = remember(csvText, delimiter) { FormatterEngine.csvToJson(csvText, delimiter) }
@@ -236,7 +280,15 @@ fun CsvToJsonScreen() {
       )
     }
     jsonResult.onSuccess { json ->
-      OmniCard { OmniCopyRow("JSON Output", json, isMonospace = true) }
+      OmniCard {
+        OmniCopyRow(
+          label = "JSON Output",
+          value = json,
+          isMonospace = true,
+          onShare = { shareTextContent(context, "CSV to JSON", json) },
+          onExport = { exportJson("converted_csv.json", json) },
+        )
+      }
     }.onFailure { err ->
       OmniBannerCard("CSV Conversion Error", err.message ?: "Unable to parse CSV input.", OmniBannerKind.ERROR)
     }
@@ -245,6 +297,8 @@ fun CsvToJsonScreen() {
 
 @Composable
 fun XmlToJsonScreen() {
+  val context = LocalContext.current
+  val exportJson = rememberDevTextExporter("application/json")
   var xmlText by remember { mutableStateOf("<catalog><item id=\"1\">Unit Converter</item><item id=\"2\">Compass</item></catalog>") }
   val jsonResult = remember(xmlText) { FormatterEngine.xmlToJson(xmlText) }
 
@@ -256,7 +310,15 @@ fun XmlToJsonScreen() {
       OutlinedTextField(value = xmlText, onValueChange = { xmlText = it }, label = { Text("XML Input") }, minLines = 5, modifier = Modifier.fillMaxWidth())
     }
     jsonResult.onSuccess { json ->
-      OmniCard { OmniCopyRow("JSON Output", json, isMonospace = true) }
+      OmniCard {
+        OmniCopyRow(
+          label = "JSON Output",
+          value = json,
+          isMonospace = true,
+          onShare = { shareTextContent(context, "XML to JSON", json) },
+          onExport = { exportJson("converted_xml.json", json) },
+        )
+      }
     }.onFailure { err ->
       OmniBannerCard("Invalid XML", err.message ?: "Unable to parse XML input.", OmniBannerKind.ERROR)
     }
@@ -266,10 +328,13 @@ fun XmlToJsonScreen() {
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun UuidGeneratorScreen() {
+  val context = LocalContext.current
+  val exportTxt = rememberDevTextExporter("text/plain")
   var version by remember { mutableStateOf(FormatterEngine.UuidVersion.V4) }
   var countStr by remember { mutableStateOf("5") }
   var uppercase by remember { mutableStateOf(false) }
   var list by remember { mutableStateOf(List(5) { FormatterEngine.generateUuid(FormatterEngine.UuidVersion.V4) }) }
+  val allText = remember(list) { list.joinToString("\n") }
 
   Column(
     modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
@@ -311,18 +376,28 @@ fun UuidGeneratorScreen() {
     }
 
     OmniCard {
-      OmniCopyRow("All Generated", list.joinToString("\n"), isMonospace = true)
+      OmniCopyRow(
+        label = "All Generated",
+        value = allText,
+        isMonospace = true,
+        onShare = { shareTextContent(context, "Generated UUIDs (${version.label})", allText) },
+        onExport = { exportTxt("omnikit_uuids.txt", allText) },
+      )
     }
   }
 }
 
 @Composable
-fun TimestampConverterScreen() {
+fun TimestampConverterScreen(vm: MainViewModel) {
+  val context = LocalContext.current
+  val prefs by vm.prefs.collectAsStateWithLifecycle()
   var epochInput by remember { mutableStateOf((System.currentTimeMillis() / 1000L).toString()) }
   var isMillis by remember { mutableStateOf(false) }
 
-  val info = remember(epochInput, isMillis) {
-    epochInput.trim().toLongOrNull()?.let { FormatterEngine.fromEpoch(it, isMillis) }
+  val info = remember(epochInput, isMillis, prefs.defaultUse24HourClock) {
+    epochInput.trim().toLongOrNull()?.let {
+      FormatterEngine.fromEpoch(it, isMillis, prefs.defaultUse24HourClock)
+    }
   }
 
   Column(
@@ -352,6 +427,7 @@ fun TimestampConverterScreen() {
     }
 
     if (info != null) {
+      val summary = "Epoch (s): ${info.epochSeconds}\nEpoch (ms): ${info.epochMillis}\nISO-8601 UTC: ${info.isoUtc}\nLocal: ${info.localFormatted}"
       OmniCard {
         OmniCopyRow("Epoch Seconds", info.epochSeconds.toString(), isMonospace = true)
         Spacer(Modifier.height(6.dp))
@@ -359,7 +435,12 @@ fun TimestampConverterScreen() {
         Spacer(Modifier.height(6.dp))
         OmniCopyRow("ISO-8601 (UTC)", info.isoUtc, isMonospace = true)
         Spacer(Modifier.height(6.dp))
-        OmniCopyRow("Local Time", info.localFormatted, isMonospace = true)
+        OmniCopyRow(
+          label = "Local Time",
+          value = info.localFormatted,
+          isMonospace = true,
+          onShare = { shareTextContent(context, "Timestamp Conversion", summary) },
+        )
       }
     } else {
       OmniBannerCard("Invalid Timestamp", "Enter a valid integer epoch timestamp.", OmniBannerKind.ERROR)
@@ -433,6 +514,7 @@ private fun parseNumberList(raw: String): List<Double> =
 
 @Composable
 fun StatisticsCalculatorScreen() {
+  val context = LocalContext.current
   var raw by remember { mutableStateOf("12, 15, 18, 22, 22, 29, 34, 40") }
   val values = remember(raw) { parseNumberList(raw) }
   val stats = remember(values) { MathStatsFinanceEngine.calculateStatistics(values) }
@@ -445,6 +527,8 @@ fun StatisticsCalculatorScreen() {
       OutlinedTextField(value = raw, onValueChange = { raw = it }, label = { Text("Numbers (comma or space separated)") }, minLines = 3, modifier = Modifier.fillMaxWidth())
     }
     stats.onSuccess { s ->
+      val modeStr = if (s.modes.isEmpty()) "No repeated values" else s.modes.joinToString { CalculatorEngine.formatNumber(it) }
+      val summary = "Count: ${s.count}\nSum: ${CalculatorEngine.formatNumber(s.sum)}\nMean: ${CalculatorEngine.formatNumber(s.mean)}\nMedian: ${CalculatorEngine.formatNumber(s.median)}\nMode: $modeStr\nMin/Max/Range: ${CalculatorEngine.formatNumber(s.min)} / ${CalculatorEngine.formatNumber(s.max)} / ${CalculatorEngine.formatNumber(s.range)}"
       OmniCard {
         OmniCopyRow("Count", s.count.toString(), isMonospace = true)
         Spacer(Modifier.height(4.dp))
@@ -454,9 +538,14 @@ fun StatisticsCalculatorScreen() {
         Spacer(Modifier.height(4.dp))
         OmniCopyRow("Median", CalculatorEngine.formatNumber(s.median), isMonospace = true)
         Spacer(Modifier.height(4.dp))
-        OmniCopyRow("Mode", if (s.modes.isEmpty()) "No repeated values" else s.modes.joinToString { CalculatorEngine.formatNumber(it) }, isMonospace = true)
+        OmniCopyRow("Mode", modeStr, isMonospace = true)
         Spacer(Modifier.height(4.dp))
-        OmniCopyRow("Min / Max / Range", "${CalculatorEngine.formatNumber(s.min)} / ${CalculatorEngine.formatNumber(s.max)} / ${CalculatorEngine.formatNumber(s.range)}", isMonospace = true)
+        OmniCopyRow(
+          label = "Min / Max / Range",
+          value = "${CalculatorEngine.formatNumber(s.min)} / ${CalculatorEngine.formatNumber(s.max)} / ${CalculatorEngine.formatNumber(s.range)}",
+          isMonospace = true,
+          onShare = { shareTextContent(context, "Statistics Summary", summary) },
+        )
       }
     }.onFailure { err ->
       OmniBannerCard("Invalid Dataset", err.message ?: "Enter numeric values separated by commas or spaces.", OmniBannerKind.ERROR)
@@ -466,6 +555,7 @@ fun StatisticsCalculatorScreen() {
 
 @Composable
 fun VarianceStdDevScreen() {
+  val context = LocalContext.current
   var raw by remember { mutableStateOf("10, 12, 23, 23, 16, 23, 21, 16") }
   val values = remember(raw) { parseNumberList(raw) }
   val stats = remember(values) { MathStatsFinanceEngine.calculateStatistics(values) }
@@ -479,6 +569,7 @@ fun VarianceStdDevScreen() {
     }
     stats.onSuccess { s ->
       val sem = if (s.count > 0) s.sampleStdDev / sqrt(s.count.toDouble()) else 0.0
+      val summary = "Mean: ${CalculatorEngine.formatNumber(s.mean)}\nPop Variance: ${CalculatorEngine.formatNumber(s.popVariance)}\nPop StdDev: ${CalculatorEngine.formatNumber(s.popStdDev)}\nSample Variance: ${CalculatorEngine.formatNumber(s.sampleVariance)}\nSample StdDev: ${CalculatorEngine.formatNumber(s.sampleStdDev)}\nSE: ${CalculatorEngine.formatNumber(sem)}"
       OmniCard {
         OmniCopyRow("Mean", CalculatorEngine.formatNumber(s.mean), isMonospace = true)
         Spacer(Modifier.height(4.dp))
@@ -490,7 +581,12 @@ fun VarianceStdDevScreen() {
         Spacer(Modifier.height(4.dp))
         OmniCopyRow("Sample Std Dev (s)", CalculatorEngine.formatNumber(s.sampleStdDev), isMonospace = true)
         Spacer(Modifier.height(4.dp))
-        OmniCopyRow("Standard Error (SE)", CalculatorEngine.formatNumber(sem), isMonospace = true)
+        OmniCopyRow(
+          label = "Standard Error (SE)",
+          value = CalculatorEngine.formatNumber(sem),
+          isMonospace = true,
+          onShare = { shareTextContent(context, "Variance & StdDev Summary", summary) },
+        )
       }
     }.onFailure { err ->
       OmniBannerCard("Invalid Dataset", err.message ?: "Enter numeric values separated by commas or spaces.", OmniBannerKind.ERROR)
@@ -502,6 +598,7 @@ data class CourseRow(val name: String, val credits: String, val points: String)
 
 @Composable
 fun GpaCalculatorScreen() {
+  val context = LocalContext.current
   val courses = remember {
     mutableStateListOf(
       CourseRow("Mathematics", "4", "3.7"),
@@ -516,6 +613,8 @@ fun GpaCalculatorScreen() {
     (it.credits.toDoubleOrNull() ?: 0.0).coerceAtLeast(0.0) * (it.points.toDoubleOrNull() ?: 0.0).coerceIn(0.0, scale)
   }
   val gpa = if (totalCredits > 0) weightedSum / totalCredits else 0.0
+  val gpaSummary = "Weighted GPA: ${"%.3f".format(gpa)} / $maxScale\nTotal Credits: ${CalculatorEngine.formatNumber(totalCredits)}\n" +
+    courses.joinToString("\n") { "- ${it.name}: ${it.credits} cr @ ${it.points}" }
 
   Column(
     modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
@@ -546,7 +645,12 @@ fun GpaCalculatorScreen() {
     }
 
     OmniCard {
-      OmniCopyRow("Weighted GPA", "${"%.3f".format(gpa)} / $maxScale", isMonospace = true)
+      OmniCopyRow(
+        label = "Weighted GPA",
+        value = "${"%.3f".format(gpa)} / $maxScale",
+        isMonospace = true,
+        onShare = { shareTextContent(context, "GPA Calculation", gpaSummary) },
+      )
       Spacer(Modifier.height(6.dp))
       OmniCopyRow("Total Credits", CalculatorEngine.formatNumber(totalCredits), isMonospace = true)
     }
@@ -604,6 +708,7 @@ fun ExamMarksScreen() {
 
 @Composable
 fun BillSplitterScreen() {
+  val context = LocalContext.current
   var subtotalStr by remember { mutableStateOf("1800") }
   var taxPctStr by remember { mutableStateOf("5") }
   var tipPctStr by remember { mutableStateOf("10") }
@@ -615,6 +720,7 @@ fun BillSplitterScreen() {
   val total = subtotal + tax + tip
   val people = (peopleStr.toIntOrNull() ?: 1).coerceAtLeast(1)
   val each = total / people
+  val splitSummary = "Subtotal: ${"%.2f".format(subtotal)}\nTax: ${"%.2f".format(tax)}\nTip: ${"%.2f".format(tip)}\nGrand Total: ${"%.2f".format(total)}\nSplit ($people people): ${"%.2f".format(each)} each"
 
   Column(
     modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
@@ -632,18 +738,25 @@ fun BillSplitterScreen() {
     OmniCard {
       OmniCopyRow("Grand Total (incl. Tax & Tip)", "${"%.2f".format(total)}", isMonospace = true)
       Spacer(Modifier.height(6.dp))
-      OmniCopyRow("Per Person Share", "${"%.2f".format(each)}", isMonospace = true)
+      OmniCopyRow(
+        label = "Per Person Share",
+        value = "${"%.2f".format(each)}",
+        isMonospace = true,
+        onShare = { shareTextContent(context, "Bill Split Summary", splitSummary) },
+      )
     }
   }
 }
 
 @Composable
-fun FuelCostScreen() {
+fun FuelCostScreen(vm: MainViewModel) {
+  val context = LocalContext.current
+  val prefs by vm.prefs.collectAsStateWithLifecycle()
   var distanceStr by remember { mutableStateOf("250") }
   var efficiencyStr by remember { mutableStateOf("16") }
   var priceStr by remember { mutableStateOf("102") }
   var passengersStr by remember { mutableStateOf("2") }
-  var metric by remember { mutableStateOf(true) }
+  var metric by remember(prefs.defaultUnitMetric) { mutableStateOf(prefs.defaultUnitMetric) }
 
   val dist = distanceStr.toDoubleOrNull() ?: 0.0
   val eff = (efficiencyStr.toDoubleOrNull() ?: 1.0).coerceAtLeast(0.1)
@@ -653,6 +766,7 @@ fun FuelCostScreen() {
   val fuelNeeded = dist / eff
   val totalCost = fuelNeeded * price
   val perKm = if (dist > 0) totalCost / dist else 0.0
+  val fuelSummary = "Distance: $dist ${if (metric) "km" else "mi"}\nFuel Needed: ${"%.2f".format(fuelNeeded)} ${if (metric) "L" else "gal"}\nTotal Cost: ${"%.2f".format(totalCost)}\nPer Person ($pax): ${"%.2f".format(totalCost / pax)}"
 
   Column(
     modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
@@ -679,7 +793,12 @@ fun FuelCostScreen() {
     OmniCard {
       OmniCopyRow("Fuel Required", "${"%.2f".format(fuelNeeded)} ${if (metric) "L" else "gal"}", isMonospace = true)
       Spacer(Modifier.height(6.dp))
-      OmniCopyRow("Total Fuel Cost", "${"%.2f".format(totalCost)}", isMonospace = true)
+      OmniCopyRow(
+        label = "Total Fuel Cost",
+        value = "${"%.2f".format(totalCost)}",
+        isMonospace = true,
+        onShare = { shareTextContent(context, "Fuel Cost Estimate", fuelSummary) },
+      )
       Spacer(Modifier.height(6.dp))
       OmniCopyRow("Cost per ${if (metric) "km" else "mile"}", "${"%.2f".format(perKm)}", isMonospace = true)
       Spacer(Modifier.height(6.dp))

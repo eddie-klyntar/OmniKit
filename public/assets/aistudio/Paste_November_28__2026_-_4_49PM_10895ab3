@@ -1,0 +1,1806 @@
+# OMNIKIT — UPDATE 1
+# DEEP REFINEMENT, FUNCTIONAL EXCELLENCE & PRODUCT QUALITY
+## Development Specification — Version 1.0
+
+**Project:** OmniKit  
+**Platform:** Android  
+**Language:** Kotlin  
+**UI Framework:** Jetpack Compose  
+**Design Foundation:** Material Design 3  
+**Current Status:** Existing functional prototype with an established application structure, extensive utility catalogue, interface styles, colour themes and customization features.
+
+**Upgrade Objective:** Transform existing utilities from basic functional implementations into complete, sophisticated, reliable and genuinely useful tools.
+
+---
+
+# 1. YOUR ROLE
+
+Act as a senior Android engineer, Kotlin architect, Jetpack Compose specialist, software quality engineer, mathematics and algorithms specialist, product designer and utility-software developer.
+
+You are working on the existing OmniKit Android project.
+
+OmniKit already contains a large collection of utilities, including calculators, converters, text processing, document tools, image tools, financial calculators, generators, colour tools, hardware utilities, sensors, timers, productivity features and other everyday tools.
+
+Your assignment is to conduct a comprehensive functional refinement of the EXISTING APPLICATION.
+
+This is not a request to create another application.
+
+This is not primarily a visual redesign.
+
+The central objective is to improve the depth, correctness, completeness, usability and reliability of every existing tool.
+
+The application should evolve from a collection of functional prototype utilities into a sophisticated all-in-one utility toolkit.
+
+## Primary priorities
+
+1. Improve existing tool functionality.
+2. Add missing capabilities to existing tools.
+3. Fix calculation and processing inaccuracies.
+4. Improve input validation.
+5. Handle edge cases.
+6. Improve history and saved configurations.
+7. Introduce batch processing where beneficial.
+8. Improve file handling.
+9. Improve result presentation.
+10. Improve copying, exporting and sharing.
+11. Improve error handling.
+12. Improve accessibility and practical usability.
+13. Improve offline reliability.
+14. Expand testing and verification.
+
+**The guiding principle: improve the depth of the existing catalogue before increasing its size.**
+
+---
+
+# 2. MANDATORY PRE-DEVELOPMENT AUDIT
+
+Before modifying the application, inspect the complete existing project.
+
+Examine:
+
+- Kotlin source files.
+- Compose screens.
+- ViewModels.
+- Navigation.
+- Tool registry.
+- Calculation engines.
+- Conversion logic.
+- Encoding implementations.
+- Document processing.
+- Image processing.
+- Financial calculations.
+- Random generation.
+- Sensor integrations.
+- Timer implementations.
+- Storage.
+- DataStore preferences.
+- Room databases, if present.
+- Existing history systems.
+- Existing saved presets.
+- Error handling.
+- Dependencies.
+- Gradle configuration.
+- Automated tests.
+
+## 2.1 Create an actual tool inventory
+
+Identify every existing tool.
+
+For each tool, document:
+
+| Field | Description |
+|---|---|
+| Tool name | Actual application name |
+| Category | Its current category |
+| Current functionality | What it genuinely does |
+| Missing functionality | Important gaps |
+| Known bugs | Verified issues |
+| Edge cases | Situations needing attention |
+| Improvement plan | Concrete work to perform |
+| Test coverage | Existing and required tests |
+
+Do not assume that the application implements everything listed in its original product specification.
+
+Inspect actual source code and runtime behaviour.
+
+Distinguish between completed functionality, partial functionality and placeholders.
+
+## 2.2 Establish a working baseline
+
+Before modifications:
+
+- Build the existing project.
+- Launch the application.
+- Verify major navigation paths.
+- Exercise existing utilities.
+- Verify data persistence.
+- Verify themes and styles.
+- Check existing file operations.
+- Run existing tests.
+
+Record existing failures separately from regressions introduced during this upgrade.
+
+Never silently overwrite working functionality.
+
+---
+
+# 3. GLOBAL QUALITY IMPROVEMENTS
+
+Introduce improvements that benefit multiple tools.
+
+## 3.1 Universal input handling
+
+Improve input systems across the application.
+
+Support:
+
+- Appropriate numeric keyboards.
+- Decimal input.
+- Negative values where appropriate.
+- Thousands separators where useful.
+- Configurable decimal precision.
+- Locale-aware number parsing.
+- Clear input validation.
+- Helpful error messages.
+- Sensible defaults.
+- Input clearing.
+- Reset operations.
+- Optional input history.
+
+Handle empty strings, invalid numbers, extremely large values, overflow and invalid ranges.
+
+Do not allow malformed input to crash an application screen.
+
+## 3.2 Universal results system
+
+Improve how results are presented.
+
+Where relevant, provide:
+
+- Primary result.
+- Secondary results.
+- Units.
+- Formula or calculation explanation.
+- Assumptions.
+- Precision information.
+- Copy result.
+- Copy all results.
+- Share result.
+- Save result.
+- Export result.
+- Clear result.
+
+Avoid presenting ambiguous results without their units.
+
+## 3.3 History management
+
+Create or improve a consistent history system.
+
+Support appropriate features:
+
+- Recent calculations.
+- Previous conversions.
+- Recent text operations.
+- Generated results.
+- Recent image operations.
+- Document operations.
+- Search history.
+- Timestamps.
+- Favourite results.
+- Copy previous result.
+- Delete individual entries.
+- Clear history.
+
+History must be stored locally.
+
+Sensitive content, particularly passwords, must never be placed in ordinary history.
+
+Allow users to disable history for individual tools where appropriate.
+
+## 3.4 Saved presets
+
+Introduce useful preset capabilities.
+
+Examples:
+
+- Favourite unit conversions.
+- Custom tax rates.
+- Loan configurations.
+- Saved image dimensions.
+- Gradient configurations.
+- Colour palettes.
+- Timer presets.
+- Password-generation configurations.
+- Dice configurations.
+- Custom text formatting settings.
+
+Each preset should be editable, deletable, renameable and restorable.
+
+## 3.5 Universal sharing and export
+
+Improve the ability to use results outside OmniKit.
+
+Support appropriate combinations of:
+
+- Copy to clipboard.
+- Share through Android Sharesheet.
+- Save to file.
+- Export as TXT.
+- Export as CSV.
+- Export as JSON.
+- Export as PNG.
+- Export as PDF where relevant.
+
+Only offer formats that genuinely make sense for the particular tool.
+
+Never make every export button appear functional if the underlying implementation is unavailable.
+
+---
+
+# 4. DEEP REFINEMENT: CALCULATORS AND CONVERTERS
+
+## 4.1 Standard Calculator
+
+Improve:
+
+- Expression editing.
+- Operator precedence.
+- Parentheses.
+- Backspace.
+- Negative values.
+- Decimal handling.
+- Repeated calculations.
+- Calculation history.
+- Scientific functions.
+- Degree/radian switching.
+- Copying expressions and results.
+
+Handle division by zero.
+
+Handle invalid expressions.
+
+Prevent overflow and undefined results from crashing the application.
+
+Show appropriate error states.
+
+Implement proper numerical parsing rather than evaluating arbitrary executable expressions.
+
+Support configurable decimal presentation.
+
+## 4.2 Scientific Calculator
+
+Expand the existing scientific calculator where functionality is missing.
+
+Include:
+
+- Trigonometry.
+- Inverse trigonometry.
+- Hyperbolic functions.
+- Logarithms.
+- Natural logarithms.
+- Powers.
+- Roots.
+- Factorials.
+- Scientific notation.
+- Combinatorics.
+- Permutations.
+- Combinations.
+- Constants.
+- Parenthetical expressions.
+
+Provide a clear history and expression editing.
+
+Test precision and domain boundaries.
+
+## 4.3 Percentage Calculator
+
+Ensure complete support for:
+
+- X% of Y.
+- What percentage X is of Y.
+- Percentage increase.
+- Percentage decrease.
+- Percentage difference.
+- Reverse percentage increase.
+- Reverse percentage decrease.
+- Discount-related percentages.
+- Percentage change between two values.
+
+Display understandable calculation steps.
+
+Avoid confusing percentage difference with percentage change. Explain the chosen denominator where relevant.
+
+## 4.4 Unit Converter
+
+Expand unit coverage and accuracy.
+
+Inspect every existing conversion category.
+
+Support:
+
+- Conversion reversal.
+- Multiple unit favourites.
+- Recently used conversions.
+- Custom precision.
+- Scientific notation where appropriate.
+- Input validation.
+- Instant results.
+- Copying results.
+
+Verify conversion factors against authoritative reference values.
+
+Handle affine conversions such as temperature correctly.
+
+Prevent invalid conversions between incompatible dimensions.
+
+Add support for additional units only where there is a useful real-world application.
+
+## 4.5 Currency Converter
+
+Improve:
+
+- Currency search.
+- Favourite currencies.
+- Recently used currencies.
+- Currency switching.
+- Decimal precision.
+- Exchange-rate display.
+- Rate timestamps.
+- Cached rates.
+- Manual rates.
+- Refresh controls.
+
+Clearly identify the rate source and freshness.
+
+Distinguish:
+
+- Live rates.
+- Cached rates.
+- Manually entered rates.
+
+Never claim stale rates are live.
+
+Ensure that failures do not destroy previously cached rates.
+
+Provide an understandable fallback when internet connectivity is unavailable.
+
+Avoid excessive network requests.
+
+## 4.6 Discount Calculator
+
+Expand:
+
+- Single discount.
+- Sequential discounts.
+- Coupon discounts.
+- Additional price reductions.
+- Original price recovery.
+- Final price recovery.
+- Two-offer comparison.
+- Savings amount.
+- Effective discount percentage.
+- Optional tax-inclusive pricing.
+
+Ensure sequential discounts are mathematically correct.
+
+Do not simply add successive discount percentages together.
+
+## 4.7 Tip Calculator
+
+Improve:
+
+- Equal splitting.
+- Custom splitting.
+- Per-person contribution.
+- Multiple payment amounts.
+- Tip percentage presets.
+- Custom rounding.
+- Remaining balance.
+- Individual payment breakdown.
+
+Ensure all contributions reconcile correctly with the total.
+
+## 4.8 Age Calculator
+
+Improve:
+
+- Birth date.
+- Age on a selected date.
+- Years/months/days.
+- Total days.
+- Total weeks.
+- Next birthday.
+- Upcoming milestone ages.
+- Birth weekday.
+- Leap-year handling.
+
+Use calendar-aware calculations.
+
+Do not approximate months as a fixed 30-day period when displaying calendar age.
+
+## 4.9 Date Difference Calculator
+
+Expand:
+
+- Inclusive counting.
+- Exclusive counting.
+- Date-to-date comparison.
+- Time-aware calculations where supported.
+- Working days.
+- Weekends.
+- Custom excluded dates.
+- Month-end calculations.
+- Leap years.
+
+Clearly explain which counting convention is being used.
+
+## 4.10 Unit Price and Multi-Currency Comparator
+
+Improve its comparison engine.
+
+Allow multiple products to be compared simultaneously.
+
+Example:
+
+Product A: ₹100 per 100 grams.
+
+Product B: $0.50 per 100 grams.
+
+Product C: ₹180 per 250 grams.
+
+Normalize compatible units and currencies before comparison.
+
+Show:
+
+- Comparable unit price.
+- Cheapest option.
+- Most expensive option.
+- Percentage savings.
+- Difference in cost.
+- Currency conversion used.
+- Quantity normalization.
+- Rate freshness.
+
+Support custom product entries and saved comparison lists.
+
+Never compare incompatible units without warning the user.
+
+---
+
+# 5. DEEP REFINEMENT: TEXT UTILITIES
+
+## 5.1 Word and Character Counter
+
+Improve:
+
+- Word count.
+- Character count.
+- Character count excluding spaces.
+- Paragraphs.
+- Sentences.
+- Lines.
+- Bytes.
+- Reading time.
+- Speaking time.
+- Real-time analysis.
+
+Handle Unicode, multilingual scripts and emoji correctly.
+
+Clearly document counting conventions.
+
+## 5.2 Unicode Text Formatter
+
+Improve the formatter with:
+
+- More supported Unicode mathematical alphabets.
+- Bold.
+- Italic.
+- Bold italic.
+- Script.
+- Fraktur.
+- Double-struck.
+- Monospace.
+- Small capitals.
+- Underline where supported.
+- Strikethrough.
+- Superscript.
+- Subscript.
+- Full-width text.
+- Circled characters.
+- Other useful supported styles.
+
+Preserve unsupported characters.
+
+Do not invent Unicode characters that do not exist.
+
+Improve selection-based formatting where practical.
+
+Allow users to:
+
+- Preview.
+- Compare original and transformed text.
+- Copy.
+- Reset.
+- Apply compatible transformations.
+- Export text.
+
+Maintain the distinction between Unicode transformations and actual rich-text formatting.
+
+## 5.3 Case Converter
+
+Support all existing cases.
+
+Improve:
+
+- Word-boundary detection.
+- Acronym handling.
+- Punctuation.
+- Multiline text.
+- Locale-aware case conversion.
+- Camel case.
+- Pascal case.
+- Snake case.
+- Kebab case.
+- Constant case.
+- Sentence case.
+- Title case.
+
+Test multilingual and Unicode input.
+
+## 5.4 Text Reverser
+
+Improve:
+
+- Whole-text reversal.
+- Word-order reversal.
+- Per-word reversal.
+- Line reversal.
+- Sentence reversal.
+
+Preserve Unicode grapheme clusters, combining characters and multi-code-point emoji wherever possible.
+
+Do not corrupt text through naive UTF-16 character reversal.
+
+## 5.5 Find and Replace
+
+Improve:
+
+- Find next/previous.
+- Replace current.
+- Replace all.
+- Case matching.
+- Whole-word matching.
+- Regular expressions.
+- Search highlighting.
+- Match counter.
+- Undo.
+- Restore original input.
+- Invalid regular-expression handling.
+
+Avoid making the user lose their original text.
+
+## 5.6 Lorem Ipsum Generator
+
+Expand the language generator.
+
+Improve:
+
+- Language datasets.
+- Native scripts.
+- Paragraph generation.
+- Word generation.
+- Sentence generation.
+- Custom output lengths.
+- Randomization.
+- Headings.
+- Copy.
+- Export.
+- Saved configurations.
+
+Use actual locally maintained language datasets.
+
+Do not present random Latin text as genuine native-language Lorem Ipsum.
+
+## 5.7 Encoding and Decoding
+
+Inspect every existing codec and cipher.
+
+Ensure:
+
+- Correct encoding.
+- Correct decoding.
+- Valid input checking.
+- Unicode support.
+- Invalid sequence handling.
+- Round-trip tests.
+- Large-input handling.
+
+For ciphers requiring keys, provide the correct key input.
+
+Clearly distinguish encodings from encryption.
+
+Never market Base64 or similar encodings as secure encryption.
+
+Add useful result formatting, copying and history without exposing sensitive information.
+
+---
+
+# 6. DEEP REFINEMENT: DOCUMENT UTILITIES
+
+## 6.1 Duplicate Document Finder
+
+This tool requires particular attention.
+
+It must identify duplicate files and duplicate whole-document contents.
+
+It must not become a repeated-word, phrase or line finder.
+
+Improve:
+
+- Multiple file selection.
+- Folder selection.
+- Batch analysis.
+- File-level hashes.
+- Extracted text comparison.
+- Document normalization.
+- Exact matching.
+- Optional near-identical document matching.
+- Similarity scores.
+- Duplicate groups.
+- Comparison previews.
+- Exportable reports.
+
+Handle:
+
+- PDF.
+- TXT.
+- DOCX.
+- Legacy DOC where reliably supported.
+
+Provide:
+
+- File name.
+- File size.
+- Format.
+- Page count where available.
+- Last-modified information where available.
+- Exact or approximate similarity.
+- Reason for matching.
+
+Do not automatically delete files.
+
+Allow manual selection and confirmation before destructive operations.
+
+Handle encrypted, corrupted and unsupported documents gracefully.
+
+## 6.2 PDF Utilities
+
+Improve existing PDF handling.
+
+Where technically supported, add deeper options to existing PDF workflows:
+
+- Page extraction.
+- Page reordering.
+- Page rotation.
+- Page information.
+- Merge.
+- Split.
+- Metadata inspection.
+- Text extraction.
+- Preview.
+- Export.
+
+Preserve document integrity.
+
+Do not silently modify originals.
+
+Warn users about encrypted or unsupported documents.
+
+## 6.3 DOCX and TXT handling
+
+Improve:
+
+- Text extraction.
+- File comparison.
+- Preview.
+- Encoding handling.
+- Export.
+- File naming.
+- File permissions.
+- Error states.
+
+Use the Android Storage Access Framework and safe file operations.
+
+Avoid broad storage permissions unless genuinely necessary.
+
+---
+
+# 7. DEEP REFINEMENT: IMAGE UTILITIES
+
+## 7.1 Image Compressor
+
+Expand:
+
+- Quality levels.
+- Target file size.
+- Multiple image processing.
+- Before/after previews.
+- Output size comparison.
+- Compression settings.
+- Output format.
+- Transparency preservation.
+- Metadata handling.
+- Batch export.
+
+Show when target file size cannot be achieved.
+
+Never silently overwrite originals.
+
+## 7.2 Image Resizer
+
+Improve:
+
+- Exact dimensions.
+- Percentage resizing.
+- Aspect-ratio lock.
+- Free resizing.
+- Presets.
+- Multiple output sizes.
+- Batch resizing.
+- High-quality interpolation.
+- Preview.
+- Export.
+
+Maintain sensible handling of unusually large dimensions.
+
+## 7.3 Format Converter
+
+Improve:
+
+- Format support.
+- Transparency.
+- Quality.
+- Metadata.
+- Animated image limitations.
+- Batch conversion.
+- Export.
+
+Do not claim unsupported formats are handled correctly.
+
+Report any loss of animation or transparency.
+
+## 7.4 Cropper
+
+Improve:
+
+- Free crop.
+- Preset aspect ratios.
+- Custom aspect ratios.
+- Zoom.
+- Pan.
+- Rotation.
+- Flip.
+- Crop handles.
+- Undo.
+- Redo.
+- Preview.
+- Export.
+
+Maintain accurate crop coordinates when scaling previews.
+
+## 7.5 Base64 Image Converter
+
+Improve:
+
+- Base64 validation.
+- Data URI recognition.
+- Image detection.
+- Image preview.
+- File export.
+- Large content handling.
+- Clear error feedback.
+
+Prevent excessive memory use with very large payloads.
+
+## 7.6 Image Comparison
+
+Where appropriate, improve or add a proper comparison interface:
+
+- Side-by-side.
+- Slider-based reveal.
+- Dimension comparison.
+- File size comparison.
+- Difference visualization.
+- Format comparison.
+
+Do not confuse compression previews with pixel-level image comparison.
+
+---
+
+# 8. DEEP REFINEMENT: RANDOM GENERATORS
+
+## 8.1 Dice
+
+Improve basic and advanced dice functionality.
+
+Support:
+
+- Multiple dice.
+- Custom sides.
+- Saved configurations.
+- Roll history.
+- Individual results.
+- Total.
+- Average.
+- Distribution statistics.
+- Custom weighted distributions.
+
+Verify that standard dice use unbiased random generation.
+
+The advanced biased mode must remain explicitly labelled and display its probability distribution.
+
+## 8.2 Coin Flipper
+
+Improve:
+
+- Multiple flips.
+- Statistics.
+- Heads/tails ratios.
+- Custom probability.
+- Saved probability presets.
+- History.
+
+Standard mode must remain fair.
+
+Biased mode must be explicitly indicated.
+
+## 8.3 Random Number Generator
+
+Expand:
+
+- Integer ranges.
+- Decimal ranges.
+- Unique results.
+- Multiple sets.
+- Exclusion lists.
+- Step intervals.
+- Sorting.
+- Range presets.
+- Saved configurations.
+
+Validate impossible configurations.
+
+## 8.4 Password Generator
+
+Improve:
+
+- Character selection.
+- Unicode options.
+- Length.
+- Special characters.
+- Exclusions.
+- Ambiguous character handling.
+- Passphrase generation.
+- PIN generation.
+- Pronounceable mode.
+- Batch generation.
+- Entropy estimation.
+
+Use a cryptographically secure random generator.
+
+Do not store generated passwords in history or logs.
+
+Do not claim a password is unbreakable.
+
+Clearly warn that non-ASCII password support varies across external services.
+
+## 8.5 Name and Username Generator
+
+Improve:
+
+- Name datasets.
+- Language selection.
+- Username formats.
+- Bulk generation.
+- Custom prefixes and suffixes.
+- Length limitations.
+- Filtering.
+- Copying.
+- Saved preferences.
+
+Do not claim availability of generated usernames on external platforms.
+
+## 8.6 Team Generator
+
+Expand:
+
+- Balanced teams.
+- Unequal team sizes.
+- Locked participants.
+- Skill-balanced teams.
+- Re-roll.
+- Team names.
+- Saved participant lists.
+- Export.
+
+Keep user-entered lists local.
+
+## 8.7 Decision Maker
+
+Improve:
+
+- Custom answer sets.
+- Custom probabilities.
+- Animation settings.
+- Result history.
+- Saved decision presets.
+
+Retain the entertainment-only warning.
+
+---
+
+# 9. DEEP REFINEMENT: FINANCIAL CALCULATORS
+
+Review all formulas independently.
+
+## 9.1 EMI and Loan Calculator
+
+Improve:
+
+- Reducing-balance loans.
+- Flat-rate loans.
+- Payment frequencies.
+- Loan duration.
+- Interest rate.
+- Extra payments.
+- Early repayment.
+- Amortization schedule.
+- Principal and interest breakdown.
+
+Handle zero-interest loans.
+
+Handle numerical edge cases.
+
+Explain assumptions.
+
+## 9.2 Savings Goal Calculator
+
+Improve:
+
+- Target amount.
+- Current savings.
+- Contribution frequency.
+- Contribution amount.
+- Expected return.
+- Target date.
+- Completion estimate.
+- Progress chart.
+- Multiple scenarios.
+
+Separate guaranteed mathematical projections from assumed investment returns.
+
+## 9.3 Interest Calculator
+
+Support:
+
+- Simple interest.
+- Compound interest.
+- Multiple compounding frequencies.
+- Periodic deposits.
+- Periodic withdrawals where appropriate.
+- Effective annual rate.
+- Total interest.
+- Growth tables.
+- Graphs.
+
+Make assumptions visible.
+
+## 9.4 GST/VAT/Tax Calculator
+
+Improve:
+
+- Tax-inclusive pricing.
+- Tax-exclusive pricing.
+- Reverse calculation.
+- Custom rates.
+- Multiple components.
+- Tax breakdown.
+- Presets.
+- Regional settings.
+
+Keep rates editable.
+
+Do not imply that the calculator is an official filing or compliance system.
+
+---
+
+# 10. DEEP REFINEMENT: COLOUR AND DESIGN TOOLS
+
+## 10.1 Colour Picker
+
+Improve:
+
+- HEX.
+- RGB.
+- RGBA.
+- HSL.
+- HSV.
+- Alpha.
+- Colour wheel.
+- Saturation.
+- Brightness.
+- Precision editing.
+- Favourite colours.
+- Recent colours.
+
+Ensure colour conversions are mathematically consistent.
+
+## 10.2 Photo Colour Picker
+
+Improve:
+
+- Zoom.
+- Tap-to-sample.
+- Pixel magnification.
+- Dominant colours.
+- Sampling accuracy.
+- Palette saving.
+- Multiple sample points.
+
+Process locally.
+
+## 10.3 Palette Generator
+
+Improve:
+
+- Extraction quality.
+- Colour clustering.
+- Palette sizes.
+- Colour relationships.
+- Locking.
+- Regeneration.
+- Light/dark variants.
+- Export.
+
+## 10.4 Random Palette Generator
+
+Expand:
+
+- Colour harmony modes.
+- Custom seed colours.
+- Lockable colours.
+- Contrast checking.
+- Palette naming.
+- Saved palettes.
+- Palette export.
+
+## 10.5 Gradient Generator
+
+Improve:
+
+- Multiple stops.
+- Stop positioning.
+- Linear gradients.
+- Radial gradients.
+- Angle controls.
+- Opacity.
+- Presets.
+- Live preview.
+- CSS generation.
+- Export.
+
+Validate generated CSS.
+
+Provide copyable complete snippets.
+
+---
+
+# 11. DEEP REFINEMENT: SENSORS AND HARDWARE
+
+## 11.1 Compass
+
+Improve:
+
+- Sensor calibration.
+- Orientation filtering.
+- Smooth movement.
+- True versus magnetic north.
+- Accuracy indication.
+- Sensor availability.
+
+Never claim true north without reliable declination correction.
+
+## 11.2 Bubble Level
+
+Improve:
+
+- Calibration.
+- Horizontal and vertical modes.
+- Dual-axis display.
+- Sensor filtering.
+- Stability.
+- Visual feedback.
+
+## 11.3 Sound Level Detector
+
+Improve:
+
+- Measurement consistency.
+- Live display.
+- History.
+- Average.
+- Minimum.
+- Maximum.
+- Duration.
+- Permission handling.
+
+Clearly describe the result as approximate unless calibration supports more precise measurements.
+
+Do not store or transmit microphone recordings.
+
+## 11.4 Flashlight and Screen Light
+
+Improve:
+
+- Torch control.
+- Device-supported brightness levels.
+- SOS.
+- Timer.
+- Screen illumination.
+- RGB.
+- Warm and cool tones.
+- Custom brightness.
+- Resource lifecycle.
+
+Provide photosensitivity warnings for flashing modes.
+
+Restore altered display settings appropriately.
+
+## 11.5 Screen Ruler
+
+Improve:
+
+- Calibration.
+- Centimetres.
+- Millimetres.
+- Inches.
+- Horizontal/vertical.
+- Accurate display scaling.
+- Known-size reference.
+
+Never assume physical accuracy from density alone.
+
+## 11.6 Device Information
+
+Improve:
+
+- CPU information.
+- Memory.
+- Storage.
+- Display.
+- Graphics capabilities.
+- Sensors.
+- Battery.
+- Camera capabilities.
+- Android information.
+
+Use actual accessible Android data.
+
+Display unavailable information honestly.
+
+---
+
+# 12. DEEP REFINEMENT: PRODUCTIVITY AND TIMERS
+
+## 12.1 Countdown Timer
+
+Improve:
+
+- Multiple timers.
+- Saved presets.
+- Named timers.
+- Background operation.
+- Notifications.
+- Sound.
+- Vibration.
+- Pause/resume.
+- Completion controls.
+
+## 12.2 Stopwatch
+
+Improve:
+
+- Precision.
+- Laps.
+- Best lap.
+- Average lap.
+- History.
+- Export.
+- Background restoration.
+
+Use monotonic timing.
+
+## 12.3 Pomodoro
+
+Improve:
+
+- Custom work duration.
+- Break durations.
+- Long-break frequency.
+- Session history.
+- Daily summaries.
+- Notifications.
+- Presets.
+- Background operation.
+
+## 12.4 HIIT Timer
+
+Improve:
+
+- Warm-up.
+- Work.
+- Rest.
+- Rounds.
+- Sets.
+- Set breaks.
+- Exercise names.
+- Configurable alerts.
+- Saved routines.
+- Background operation.
+
+All timers must remain correct when the phone sleeps or the application moves to the background.
+
+Never depend on animation frames as the source of time.
+
+---
+
+# 13. DEEP REFINEMENT: QR, ENCODING AND SECURITY
+
+Inspect the existing QR and barcode-related tools.
+
+Improve:
+
+- Payload validation.
+- QR error correction.
+- Image export.
+- Custom colours.
+- Scanning accuracy.
+- Camera permission handling.
+- Wi-Fi configuration payloads.
+- Contact payloads.
+- URL payloads.
+- Location payloads.
+- Sharing.
+
+Respect QR capacity limitations.
+
+Never silently upload private information to external hosting services.
+
+## Hash and checksum tools
+
+Improve:
+
+- Text hashing.
+- File hashing.
+- Batch hashing.
+- Progress indicators.
+- Large-file streaming.
+- Comparison.
+- Verification.
+- Export.
+
+Test results against established known test vectors.
+
+Label legacy algorithms appropriately.
+
+Do not use weak hashes for security-sensitive recommendations.
+
+---
+
+# 14. DEEP REFINEMENT: THE ADDITIONAL 50 UTILITIES
+
+Inspect all 50 additional utilities in the existing application specification.
+
+Do not assume that they are implemented.
+
+For each utility:
+
+1. Verify that it exists.
+2. Verify that it works.
+3. Identify missing functionality.
+4. Identify relevant edge cases.
+5. Improve usability.
+6. Add necessary tests.
+7. Report actual completion status.
+
+Pay particular attention to:
+
+- JSON and XML validation.
+- CSV parsing.
+- Timestamp conversion.
+- Regex testing.
+- Time-zone conversion.
+- Statistics.
+- Fraction calculations.
+- Fuel cost.
+- Electricity estimation.
+- Video/audio size estimation.
+- Aspect-ratio calculations.
+- Text comparison.
+- Line processing.
+- Unicode inspection.
+- Password strength.
+- Colour contrast.
+- Image metadata.
+- PDF manipulation.
+
+Do not leave secondary tools with inferior quality simply because they are less frequently accessed.
+
+---
+
+# 15. BATCH PROCESSING AND MULTI-ITEM WORKFLOWS
+
+Introduce batch support throughout the existing tools wherever it provides genuine value.
+
+Prioritize:
+
+- Image compression.
+- Image resizing.
+- Image conversion.
+- Document comparison.
+- Hash generation.
+- Checksum verification.
+- Text processing.
+- QR generation from multiple inputs where suitable.
+- File metadata inspection.
+
+Batch interfaces should provide:
+
+- Item selection.
+- Processing queue.
+- Individual statuses.
+- Progress.
+- Failure reports.
+- Retry.
+- Cancel where safe.
+- Export destination.
+- Completion summary.
+
+Do not load entire collections of large files into memory simultaneously.
+
+Use streaming and background processing.
+
+---
+
+# 16. SHARED TOOL ECOSYSTEM IMPROVEMENTS
+
+Introduce common operations that make different tools work consistently.
+
+Examples:
+
+**Copy system**
+- Copy primary result.
+- Copy formatted result.
+- Copy all relevant values.
+- Show confirmation.
+
+**History**
+- Save suitable results.
+- Reopen previous operations.
+- Search.
+- Delete.
+- Export.
+
+**Preset system**
+- Create presets.
+- Rename.
+- Duplicate.
+- Delete.
+- Restore.
+
+**Export**
+- Share.
+- Save.
+- Copy.
+- Export compatible formats.
+
+**Input memory**
+- Remember non-sensitive preferences.
+- Remember favourite units.
+- Remember default currencies.
+- Remember formatting choices.
+
+Do not save sensitive information automatically.
+
+---
+
+# 17. ABOUT SECTION CLEANUP — REQUIRED
+
+Inspect the existing OmniKit About section and all associated credits.
+
+The About section has previously received unnecessary wording about fictional contributors and organizational personas.
+
+This wording must be removed.
+
+## 17.1 Remove all fictional disclaimers
+
+Delete visible phrases such as:
+
+- Fictional contributors.
+- Fictional personas.
+- Fictional organizational personas.
+- Simulated team.
+- Illustrative fictional team.
+- Fictional internal profiles.
+- Not actual contributors.
+- Personas used for presentation.
+- Any equivalent explanation of the same kind.
+
+Do not replace them with another awkward disclaimer.
+
+Do not display statements explaining that the contributor directory is fictional.
+
+Keep the About section natural, clean and professionally presented.
+
+## 17.2 Preserve the contributor directory
+
+Retain the existing contributor names, departments and professional role descriptions.
+
+Organize the directory into:
+
+- Product and Leadership.
+- Android Engineering.
+- UI/UX and Visual Design.
+- Utilities and Feature Development.
+- Quality Assurance and Research.
+- Documentation and Community.
+
+Display the names and roles consistently.
+
+Do not add invented professional histories, external employment claims, certifications or partnerships.
+
+## 17.3 Correct project credits
+
+Use the following presentation:
+
+**Project Creator & Product Direction**
+
+cuntfucker
+
+Original product concept, product direction, feature planning, utility catalogue planning, product requirements, customization philosophy and overall application vision.
+
+**AI Development Assistance**
+
+- ChatGPT — OpenAI.
+- Gemini 4 Hydrogen — Google.
+
+Acknowledged for ideation, development assistance, technical discussions and product planning.
+
+The original product concept and direction belong to the project creator.
+
+Do not present AI systems as employees or independent project owners.
+
+## 17.4 Technology credits
+
+Display only actual technologies and dependencies used by the application.
+
+Include appropriate open-source attribution and licence information.
+
+## 17.5 Version information
+
+Display actual application version, build number, release information and implemented tool counts.
+
+Do not invent release histories or development achievements.
+
+## 17.6 About presentation
+
+Make the About section visually attractive and organized.
+
+Use:
+
+- Contributor cards.
+- Department sections.
+- Expandable profiles.
+- Technology cards.
+- Project information.
+- AI acknowledgements.
+- Version history.
+- Licences.
+
+Do not clutter the page with lengthy explanatory disclaimers.
+
+---
+
+# 18. TESTING AND VERIFICATION
+
+Testing is mandatory.
+
+A tool must not be considered complete simply because its interface opens.
+
+## 18.1 Mathematical testing
+
+Create independently verified test cases for:
+
+- Percentages.
+- EMI.
+- Compound interest.
+- Simple interest.
+- Date calculations.
+- Age calculations.
+- Unit conversion.
+- Currency calculations.
+- Ratios.
+- Fractions.
+- Statistics.
+- Fuel consumption.
+- File-size calculations.
+
+Include boundary values and invalid inputs.
+
+## 18.2 Encoding and cryptography
+
+Use known test vectors.
+
+Verify:
+
+- Encode/decode round trips.
+- Unicode.
+- Invalid sequences.
+- Hash outputs.
+- Checksum comparison.
+- Large files.
+
+## 18.3 File testing
+
+Test:
+
+- Empty files.
+- Large files.
+- Corrupt documents.
+- Unsupported formats.
+- Duplicate documents.
+- Similar documents.
+- Permission denial.
+- Cancelled operations.
+
+## 18.4 Image testing
+
+Test:
+
+- Different dimensions.
+- High-resolution images.
+- Transparency.
+- Animated formats.
+- Orientation metadata.
+- Large file sizes.
+- Unsupported output formats.
+
+## 18.5 Timer and sensor testing
+
+Test:
+
+- Backgrounding.
+- Device sleep.
+- Application restoration.
+- Missing sensors.
+- Permission denial.
+- Repeated start/stop.
+- Lifecycle transitions.
+
+## 18.6 Regression testing
+
+All existing working features must be retested following relevant changes.
+
+No previously functional tool should silently regress.
+
+---
+
+# 19. DEVELOPMENT WORKFLOW
+
+Implement Update 1 in controlled stages.
+
+## Phase 1 — Audit and Inventory
+
+Inspect all existing utilities.
+
+Create a feature coverage matrix.
+
+Establish a successful build baseline.
+
+## Phase 2 — Shared Functional Infrastructure
+
+Improve:
+
+- Input handling.
+- Validation.
+- Results.
+- History.
+- Presets.
+- Copy.
+- Export.
+- Error handling.
+
+## Phase 3 — Calculators and Converters
+
+Refine all existing calculation and conversion tools.
+
+Verify formulas and edge cases.
+
+## Phase 4 — Text and Document Utilities
+
+Improve processing, Unicode, file handling and document comparisons.
+
+## Phase 5 — Image Utilities
+
+Improve editing, conversions, batch operations and file handling.
+
+## Phase 6 — Random Generators and Finance
+
+Improve randomness, password generation, financial formulas and reporting.
+
+## Phase 7 — Colour, Sensors and Hardware
+
+Improve accuracy, calibration, presentation and device compatibility.
+
+## Phase 8 — Productivity and QR Utilities
+
+Improve timers, background operation, QR functionality and integrations already present.
+
+## Phase 9 — Additional Utilities
+
+Refine all additional tools.
+
+Ensure consistent quality across the entire catalogue.
+
+## Phase 10 — About and Credits Cleanup
+
+Remove all fictional-team disclaimers.
+
+Preserve the contributor directory and correct project acknowledgements.
+
+## Phase 11 — Testing and Final Build
+
+Run functional tests, regression tests and performance checks.
+
+Generate the updated build.
+
+---
+
+# 20. IMPLEMENTATION RULES
+
+These instructions are mandatory.
+
+1. Do not rewrite the entire project unnecessarily.
+2. Do not replace existing features with placeholders.
+3. Do not create empty screens.
+4. Do not add fake functionality.
+5. Do not change formulas without verification.
+6. Do not introduce unnecessary dependencies.
+7. Do not request unnecessary Android permissions.
+8. Do not upload personal files to external services.
+9. Do not sacrifice offline functionality unnecessarily.
+10. Do not store passwords or other sensitive generated values in ordinary history.
+11. Do not silently overwrite original files.
+12. Do not make destructive file operations automatic.
+13. Do not fabricate test results.
+14. Do not report incomplete work as finished.
+15. Do not remove existing customization systems.
+
+Preserve the application's existing:
+
+- 50 interface styles.
+- Colour themes.
+- Style/theme independence.
+- Appearance preferences.
+- Dashboard preferences.
+- Navigation architecture.
+- Existing user data.
+
+Do not expand the style catalogue or theme catalogue during Update 1 unless a specific implementation defect requires it.
+
+This update is about functional depth, not catalogue inflation.
+
+---
+
+# 21. DELIVERABLES
+
+Provide:
+
+1. Updated Android project.
+2. Updated Kotlin source.
+3. Improved utility implementations.
+4. Improved calculation engines.
+5. Updated storage where necessary.
+6. Improved batch operations.
+7. Improved error handling.
+8. Updated history and preset functionality.
+9. Updated About section.
+10. Updated tests.
+11. Updated documentation.
+12. Release APK/AAB configuration.
+
+At the end of every phase, report:
+
+- Completed work.
+- Files created.
+- Files modified.
+- Utilities improved.
+- Bugs fixed.
+- Tests executed.
+- Test results.
+- Outstanding issues.
+- Remaining work.
+
+Provide a final tool-by-tool status report.
+
+---
+
+# 22. FINAL ACCEPTANCE CRITERIA
+
+Update 1 is complete only when:
+
+- [ ] Every existing primary utility has been audited.
+- [ ] Every existing additional utility has been audited.
+- [ ] Missing functionality has been identified.
+- [ ] High-priority functional gaps have been addressed.
+- [ ] Mathematical calculations are verified.
+- [ ] Input validation is improved.
+- [ ] Relevant edge cases are handled.
+- [ ] History works where appropriate.
+- [ ] Presets work where appropriate.
+- [ ] Copy and export operations work.
+- [ ] Batch processing is implemented where beneficial.
+- [ ] Large-file handling is safe.
+- [ ] Background timers remain accurate.
+- [ ] Sensor handling is reliable.
+- [ ] Offline functionality is preserved.
+- [ ] Sensitive information is handled appropriately.
+- [ ] Error messages are useful.
+- [ ] Document comparison operates on whole documents.
+- [ ] Image operations preserve supported metadata and transparency appropriately.
+- [ ] Existing styles and themes remain functional.
+- [ ] Existing dashboard preferences remain intact.
+- [ ] The About section has no fictional-persona disclaimers.
+- [ ] Existing contributor departments and names are retained.
+- [ ] Project creator credits are correct.
+- [ ] AI acknowledgements are correct.
+- [ ] Actual dependencies and licences are documented.
+- [ ] Regression tests pass.
+- [ ] The application builds successfully.
+- [ ] A release build is generated.
+
+---
+
+# 23. FINAL DEVELOPMENT DIRECTIVE
+
+OmniKit already has breadth.
+
+The purpose of Update 1 is to give it depth.
+
+Do not chase an arbitrary number of tools.
+
+Do not spend this update adding more visual styles.
+
+Do not inflate the application with features that nobody needs.
+
+Take every existing tool seriously.
+
+Make calculations accurate.
+
+Make file processing dependable.
+
+Make text transformations reliable.
+
+Make image operations practical.
+
+Make saved presets useful.
+
+Make history meaningful.
+
+Make error handling understandable.
+
+Make everyday workflows easier.
+
+The user should be able to open any existing utility and feel that it has been properly developed rather than hurriedly added to increase the application catalogue.
+
+**The objective is simple: turn OmniKit's existing collection of tools into a thoroughly refined, reliable and genuinely useful everyday utility ecosystem.**

@@ -83,19 +83,21 @@ object MathStatsFinanceEngine {
     discountsPercent: List<Double>,
     couponFlat: Double = 0.0,
   ): DiscountResult {
-    var price = originalPrice
+    val safeOriginal = originalPrice.coerceAtLeast(0.0)
+    val safeCoupon = couponFlat.coerceAtLeast(0.0)
+    var price = safeOriginal
     for (d in discountsPercent) {
       price *= (1.0 - d.coerceIn(0.0, 100.0) / 100.0)
     }
-    price = (price - couponFlat).coerceAtLeast(0.0)
-    val saved = (originalPrice - price).coerceAtLeast(0.0)
-    val eff = if (originalPrice > 0) (saved / originalPrice) * 100.0 else 0.0
-    return DiscountResult(originalPrice, price, saved, eff)
+    price = (price - safeCoupon).coerceAtLeast(0.0)
+    val saved = (safeOriginal - price).coerceAtLeast(0.0)
+    val eff = if (safeOriginal > 0) (saved / safeOriginal) * 100.0 else 0.0
+    return DiscountResult(safeOriginal, price, saved, eff)
   }
 
   fun reverseOriginalFromDiscount(finalPrice: Double, discountPercent: Double): Double {
     val factor = 1.0 - discountPercent / 100.0
-    return if (factor > 0) finalPrice / factor else 0.0
+    return if (factor > 0) finalPrice.coerceAtLeast(0.0) / factor else 0.0
   }
 
   // ---- Tip Calculator ----
@@ -113,9 +115,10 @@ object MathStatsFinanceEngine {
     people: Int,
     roundTotalPerPerson: Boolean,
   ): TipResult {
+    val safeBill = bill.coerceAtLeast(0.0)
     val p = people.coerceAtLeast(1)
-    val tip = customTipAmount ?: (bill * (tipPercent / 100.0))
-    val total = bill + tip
+    val tip = customTipAmount?.coerceAtLeast(0.0) ?: (safeBill * (tipPercent.coerceAtLeast(0.0) / 100.0))
+    val total = safeBill + tip
     val rawPerPerson = total / p
     val finalPerPerson = if (roundTotalPerPerson) ceil(rawPerPerson) else rawPerPerson
     val finalTotal = if (roundTotalPerPerson) finalPerPerson * p else total
@@ -250,22 +253,27 @@ object MathStatsFinanceEngine {
     paymentsPerYear: Int = 12,
     extraMonthlyPrepayment: Double = 0.0,
   ): LoanEmiResult {
-    val n = ((totalMonths / 12.0) * paymentsPerYear).toInt().coerceAtLeast(1)
-    val r = (annualRatePercent / 100.0) / paymentsPerYear
+    val safePrincipal = principal.coerceAtLeast(0.0)
+    val safeRate = annualRatePercent.coerceAtLeast(0.0)
+    val safeExtra = extraMonthlyPrepayment.coerceAtLeast(0.0)
+    val ppy = paymentsPerYear.coerceAtLeast(1)
+    if (safePrincipal == 0.0) return LoanEmiResult(0.0, 0.0, 0.0, emptyList())
+    val n = ((totalMonths / 12.0) * ppy).toInt().coerceAtLeast(1)
+    val r = (safeRate / 100.0) / ppy
     val basePayment = if (r == 0.0) {
-      principal / n
+      safePrincipal / n
     } else {
       val factor = (1.0 + r).pow(n)
-      principal * r * factor / (factor - 1.0)
+      safePrincipal * r * factor / (factor - 1.0)
     }
-    var balance = principal
+    var balance = safePrincipal
     var totalInterest = 0.0
     var totalPaid = 0.0
     val rows = mutableListOf<AmortizationRow>()
     var period = 1
     while (balance > 0.01 && period <= n * 2) {
       val interest = balance * r
-      val planned = basePayment + extraMonthlyPrepayment
+      val planned = basePayment + safeExtra
       val actualPayment = minOf(planned, balance + interest)
       val principalPart = (actualPayment - interest).coerceAtLeast(0.0)
       balance = (balance - principalPart).coerceAtLeast(0.0)
@@ -278,9 +286,12 @@ object MathStatsFinanceEngine {
   }
 
   fun calculateFlatRateLoan(principal: Double, annualRatePercent: Double, years: Double, paymentsPerYear: Int = 12): LoanEmiResult {
-    val totalInterest = principal * (annualRatePercent / 100.0) * years
-    val totalPayment = principal + totalInterest
-    val periods = (years * paymentsPerYear).toInt().coerceAtLeast(1)
+    val safePrincipal = principal.coerceAtLeast(0.0)
+    val safeRate = annualRatePercent.coerceAtLeast(0.0)
+    val safeYears = years.coerceAtLeast(0.0)
+    val totalInterest = safePrincipal * (safeRate / 100.0) * safeYears
+    val totalPayment = safePrincipal + totalInterest
+    val periods = (safeYears * paymentsPerYear.coerceAtLeast(1)).toInt().coerceAtLeast(1)
     val pmt = totalPayment / periods
     return LoanEmiResult(pmt, totalInterest, totalPayment, emptyList())
   }
@@ -301,17 +312,21 @@ object MathStatsFinanceEngine {
     annualInterestPercent: Double,
     targetMonths: Int = 12,
   ): SavingsGoalResult {
-    val remaining = (targetAmount - currentSavings).coerceAtLeast(0.0)
-    val progress = if (targetAmount > 0) ((currentSavings / targetAmount) * 100.0).coerceIn(0.0, 100.0) else 100.0
-    val r = (annualInterestPercent / 100.0) / 12.0
-    var balance = currentSavings
+    val safeTarget = targetAmount.coerceAtLeast(0.0)
+    val safeCurrent = currentSavings.coerceAtLeast(0.0)
+    val safeContrib = monthlyContribution.coerceAtLeast(0.0)
+    val safeRate = annualInterestPercent.coerceAtLeast(0.0)
+    val remaining = (safeTarget - safeCurrent).coerceAtLeast(0.0)
+    val progress = if (safeTarget > 0) ((safeCurrent / safeTarget) * 100.0).coerceIn(0.0, 100.0) else 100.0
+    val r = (safeRate / 100.0) / 12.0
+    var balance = safeCurrent
     var interestSum = 0.0
     var months = 0
-    if (balance < targetAmount && (monthlyContribution > 0 || (balance > 0 && r > 0))) {
-      while (balance < targetAmount && months < 1200) {
+    if (balance < safeTarget && (safeContrib > 0 || (balance > 0 && r > 0))) {
+      while (balance < safeTarget && months < 1200) {
         val interest = balance * r
         interestSum += interest
-        balance += interest + monthlyContribution
+        balance += interest + safeContrib
         months++
       }
     }
@@ -345,28 +360,30 @@ object MathStatsFinanceEngine {
     monthlyContribution: Double = 0.0,
   ): InterestResult {
     val yrs = years.coerceIn(1, 100)
-    val rate = annualRatePercent / 100.0
+    val safePrincipal = principal.coerceAtLeast(0.0)
+    val safeMonthly = monthlyContribution.coerceAtLeast(0.0)
+    val rate = annualRatePercent.coerceAtLeast(0.0) / 100.0
     val points = mutableListOf<InterestPoint>()
-    var balance = principal
-    var contrib = principal
+    var balance = safePrincipal
+    var contrib = safePrincipal
     if (!isCompound) {
       for (y in 1..yrs) {
-        contrib += monthlyContribution * 12.0
-        val interest = contrib * rate * y
-        balance = contrib + interest
+        contrib += safeMonthly * 12.0
+        val monthsElapsed = y * 12
+        val principalInterest = safePrincipal * rate * y
+        val depositsInterest = safeMonthly * rate * (monthsElapsed * (monthsElapsed + 1) / 2.0) / 12.0
+        balance = contrib + principalInterest + depositsInterest
         points += InterestPoint(y, contrib, balance)
       }
-      val simpleFinal = principal + principal * rate * yrs + monthlyContribution * 12.0 * yrs +
-        (monthlyContribution * 12.0 * rate * yrs * (yrs + 1) / 2.0) / yrs.coerceAtLeast(1)
-      val totalContrib = principal + monthlyContribution * 12.0 * yrs
-      val lastBal = points.lastOrNull()?.balance ?: simpleFinal
+      val totalContrib = safePrincipal + safeMonthly * 12.0 * yrs
+      val lastBal = points.lastOrNull()?.balance ?: totalContrib
       return InterestResult(lastBal, totalContrib, lastBal - totalContrib, points)
     } else {
       val n = compoundsPerYear.coerceAtLeast(1)
       for (y in 1..yrs) {
         for (m in 1..12) {
-          balance += monthlyContribution
-          contrib += monthlyContribution
+          balance += safeMonthly
+          contrib += safeMonthly
           val periodRate = rate / n
           val periodsPerMonth = n / 12.0
           balance *= (1.0 + periodRate).pow(periodsPerMonth)
@@ -390,13 +407,15 @@ object MathStatsFinanceEngine {
     isTaxInclusive: Boolean,
     components: List<Pair<String, Double>>,
   ): TaxResult {
-    val totalRate = components.sumOf { it.second } / 100.0
+    val safeAmount = amount.coerceAtLeast(0.0)
+    val safeComponents = components.map { (name, pct) -> name to pct.coerceAtLeast(0.0) }
+    val totalRate = safeComponents.sumOf { it.second } / 100.0
     val net = if (isTaxInclusive) {
-      if (1.0 + totalRate > 0) amount / (1.0 + totalRate) else amount
+      if (1.0 + totalRate > 0) safeAmount / (1.0 + totalRate) else safeAmount
     } else {
-      amount
+      safeAmount
     }
-    val breakdown = components.map { (name, pct) -> name to (net * pct / 100.0) }
+    val breakdown = safeComponents.map { (name, pct) -> name to (net * pct / 100.0) }
     val taxSum = breakdown.sumOf { it.second }
     return TaxResult(net, taxSum, net + taxSum, breakdown)
   }

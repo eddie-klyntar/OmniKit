@@ -144,10 +144,6 @@ class CurrencyRepository(private val prefs: PreferencesRepository) {
     }.getOrDefault(emptyMap())
   }
 
-  suspend fun saveManualPairRate(from: String, to: String, rate: Double) {
-    // Store manual rates in a flat JSON object keyed as "FROM->TO"
-  }
-
   fun parseManualPairs(jsonStr: String): Map<String, Double> = parseRatesJson(jsonStr)
 
   suspend fun setManualPair(currentJson: String, from: String, to: String, rate: Double) {

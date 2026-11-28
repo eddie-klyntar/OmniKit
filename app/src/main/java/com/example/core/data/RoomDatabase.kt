@@ -53,6 +53,9 @@ interface CalcHistoryDao {
   @Insert(onConflict = OnConflictStrategy.REPLACE)
   suspend fun insert(item: CalcHistoryEntity)
 
+  @Query("DELETE FROM calc_history WHERE id = :id")
+  suspend fun deleteById(id: Long)
+
   @Query("DELETE FROM calc_history")
   suspend fun clearAll()
 }
@@ -127,6 +130,8 @@ class LocalStoreRepository(private val db: OmniDatabase) {
   suspend fun addCalcHistory(expr: String, result: String) {
     db.calcHistoryDao().insert(CalcHistoryEntity(expression = expr, result = result))
   }
+
+  suspend fun deleteCalcHistoryById(id: Long) = db.calcHistoryDao().deleteById(id)
 
   suspend fun clearCalcHistory() = db.calcHistoryDao().clearAll()
 

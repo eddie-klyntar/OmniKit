@@ -299,7 +299,7 @@ private fun RenderToolScreen(toolId: String, vm: MainViewModel) {
     // Calculators & Converters
     "standard_calculator" -> StandardCalculatorScreen(vm)
     "percentage_calculator" -> PercentageCalculatorScreen()
-    "unit_converter" -> UnitConverterScreen()
+    "unit_converter" -> UnitConverterScreen(vm)
     "currency_converter" -> CurrencyConverterScreen(vm)
     "discount_calculator" -> DiscountCalculatorScreen()
     "tip_calculator" -> TipCalculatorScreen()
@@ -346,10 +346,10 @@ private fun RenderToolScreen(toolId: String, vm: MainViewModel) {
     "exif_remover" -> ExifRemoverScreen()
 
     // Random Generators
-    "basic_dice" -> BasicDiceScreen()
-    "advanced_dice" -> AdvancedDiceScreen()
-    "basic_coin" -> BasicCoinScreen()
-    "advanced_coin" -> AdvancedCoinScreen()
+    "basic_dice" -> BasicDiceScreen(vm)
+    "advanced_dice" -> AdvancedDiceScreen(vm)
+    "basic_coin" -> BasicCoinScreen(vm)
+    "advanced_coin" -> AdvancedCoinScreen(vm)
     "random_number" -> RandomNumberScreen()
     "password_generator" -> PasswordGeneratorScreen()
     "username_generator" -> UsernameGeneratorScreen()
@@ -358,7 +358,7 @@ private fun RenderToolScreen(toolId: String, vm: MainViewModel) {
     "password_strength" -> PasswordStrengthScreen()
 
     // Finance
-    "loan_emi" -> LoanEmiScreen()
+    "loan_emi" -> LoanEmiScreen(vm)
     "savings_goal" -> SavingsGoalScreen()
     "interest_calculator" -> InterestCalculatorScreen()
     "tax_calculator" -> TaxCalculatorScreen()
@@ -404,13 +404,13 @@ private fun RenderToolScreen(toolId: String, vm: MainViewModel) {
     "csv_to_json" -> CsvToJsonScreen()
     "xml_to_json" -> XmlToJsonScreen()
     "uuid_generator" -> UuidGeneratorScreen()
-    "timestamp_converter" -> TimestampConverterScreen()
+    "timestamp_converter" -> TimestampConverterScreen(vm)
     "regex_tester" -> RegexTesterScreen()
     "statistics_calculator" -> StatisticsCalculatorScreen()
     "variance_stddev" -> VarianceStdDevScreen()
     "gpa_calculator" -> GpaCalculatorScreen()
     "exam_marks_calc" -> ExamMarksScreen()
-    "fuel_cost_calc" -> FuelCostScreen()
+    "fuel_cost_calc" -> FuelCostScreen(vm)
     "electricity_bill" -> ElectricityBillScreen()
     "video_file_size" -> VideoFileSizeScreen()
     "audio_file_size" -> AudioFileSizeScreen()

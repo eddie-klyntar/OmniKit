@@ -55,6 +55,9 @@ data class UserPrefsSnapshot(
   val pomodoroCompletedToday: Int = 0,
   val worldClockZones: List<String> = listOf("UTC", "America/New_York", "Europe/London", "Asia/Kolkata", "Asia/Tokyo"),
   val onboardingDismissed: Boolean = false,
+  val favouriteUnitPairs: List<String> = emptyList(),
+  val favouriteCurrencies: List<String> = listOf("USD", "EUR", "INR", "GBP"),
+  val recentCurrencies: List<String> = emptyList(),
 )
 
 class PreferencesRepository(private val context: Context) {
@@ -95,6 +98,9 @@ class PreferencesRepository(private val context: Context) {
     val POMODORO_TODAY = stringPreferencesKey("pomodoro_today")
     val WORLD_CLOCKS = stringPreferencesKey("world_clocks")
     val ONBOARDING_DISMISSED = booleanPreferencesKey("onboarding_dismissed")
+    val FAV_UNIT_PAIRS = stringPreferencesKey("fav_unit_pairs")
+    val FAV_CURRENCIES = stringPreferencesKey("fav_currencies")
+    val RECENT_CURRENCIES = stringPreferencesKey("recent_currencies")
   }
 
   private fun parseAppearance(p: Preferences): AppearanceConfig {
@@ -148,6 +154,9 @@ class PreferencesRepository(private val context: Context) {
       worldClockZones = p[Keys.WORLD_CLOCKS]?.split("|")?.filter { it.isNotEmpty() }
         ?: listOf("UTC", "America/New_York", "Europe/London", "Asia/Kolkata", "Asia/Tokyo"),
       onboardingDismissed = p[Keys.ONBOARDING_DISMISSED] ?: false,
+      favouriteUnitPairs = p[Keys.FAV_UNIT_PAIRS]?.split("|")?.filter { it.isNotEmpty() } ?: emptyList(),
+      favouriteCurrencies = p[Keys.FAV_CURRENCIES]?.split("|")?.filter { it.isNotEmpty() } ?: listOf("USD", "EUR", "INR", "GBP"),
+      recentCurrencies = p[Keys.RECENT_CURRENCIES]?.split("|")?.filter { it.isNotEmpty() } ?: emptyList(),
     )
   }
 
@@ -333,5 +342,31 @@ class PreferencesRepository(private val context: Context) {
 
   suspend fun setOnboardingDismissed(dismissed: Boolean) {
     context.omniDataStore.edit { p -> p[Keys.ONBOARDING_DISMISSED] = dismissed }
+  }
+
+  suspend fun toggleFavouriteUnitPair(pairKey: String) {
+    context.omniDataStore.edit { p ->
+      val list = (p[Keys.FAV_UNIT_PAIRS] ?: "").split("|").filter { it.isNotEmpty() }.toMutableList()
+      if (pairKey in list) list.remove(pairKey) else list.add(0, pairKey)
+      p[Keys.FAV_UNIT_PAIRS] = list.take(24).joinToString("|")
+    }
+  }
+
+  suspend fun toggleFavouriteCurrency(code: String) {
+    context.omniDataStore.edit { p ->
+      val defaultFavs = "USD|EUR|INR|GBP"
+      val list = (p[Keys.FAV_CURRENCIES] ?: defaultFavs).split("|").filter { it.isNotEmpty() }.toMutableList()
+      if (code in list) list.remove(code) else list.add(0, code)
+      p[Keys.FAV_CURRENCIES] = list.take(16).joinToString("|")
+    }
+  }
+
+  suspend fun recordRecentCurrency(code: String) {
+    context.omniDataStore.edit { p ->
+      val list = (p[Keys.RECENT_CURRENCIES] ?: "").split("|").filter { it.isNotEmpty() }.toMutableList()
+      list.remove(code)
+      list.add(0, code)
+      p[Keys.RECENT_CURRENCIES] = list.take(10).joinToString("|")
+    }
   }
 }

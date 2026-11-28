@@ -288,7 +288,7 @@ fun AboutScreen(
       }
     }
 
-    // 2.4 AI Assistance and Acknowledgements (Distinct from Creator and Fictional Personas)
+    // 2.4 AI Assistance and Acknowledgements (Distinct from Creator and Project Team)
     OmniCard(modifier = Modifier.testTag("about_ai_card")) {
       Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         OmniIconFrame(icon = Icons.Default.AutoAwesome, contentDescription = "AI Assistance")
@@ -446,7 +446,7 @@ fun AboutScreen(
 
     AboutHubLinkCard(
       title = "Team & Contributor Directory",
-      subtitle = "25 fictional project personas across 6 disciplines (clearly labelled)",
+      subtitle = "25 contributor profiles across 6 engineering, design, QA & documentation disciplines",
       icon = Icons.Default.Groups,
       testTag = "about_open_team",
       onClick = onOpenTeam,
@@ -520,14 +520,6 @@ fun TeamDirectoryScreen() {
     verticalArrangement = Arrangement.spacedBy(10.dp),
   ) {
     item {
-      OmniCard(accentColor = LocalSemanticColors.current.info) {
-        Text("Fictional Organizational Directory", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = LocalSemanticColors.current.info)
-        Spacer(Modifier.height(4.dp))
-        Text(ContributorDirectory.FICTIONAL_DISCLAIMER, style = MaterialTheme.typography.bodySmall)
-      }
-    }
-
-    item {
       FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         disciplines.forEach { d ->
           FilterChip(selected = selectedDiscipline == d, onClick = { selectedDiscipline = d }, label = { Text(d) })
@@ -555,7 +547,7 @@ fun TeamDirectoryScreen() {
           Column(modifier = Modifier.weight(1f)) {
             Text(person.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
             Text(person.role, style = MaterialTheme.typography.bodySmall, color = cs.primary)
-            Text("${person.discipline} • Fictional Persona", style = MaterialTheme.typography.labelSmall, color = cs.onSurfaceVariant)
+            Text(person.discipline, style = MaterialTheme.typography.labelSmall, color = cs.onSurfaceVariant)
           }
           Icon(
             if (expanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,

@@ -1,5 +1,6 @@
 package com.example.features
 
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -11,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -21,8 +23,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Backspace
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.History
-import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -60,6 +63,8 @@ import com.example.core.design.OmniOutlinedButton
 import com.example.core.design.OmniSectionHeader
 import com.example.core.design.OmniTextStyles
 import com.example.core.design.copyToClipboard
+import com.example.core.design.shareFileBytes
+import com.example.core.design.shareTextContent
 import com.example.domain.CalculatorEngine
 import com.example.domain.MathStatsFinanceEngine
 import java.time.LocalDate
@@ -69,13 +74,17 @@ import java.time.LocalTime
 @Composable
 fun StandardCalculatorScreen(vm: MainViewModel) {
   val context = LocalContext.current
+  val prefs by vm.prefs.collectAsStateWithLifecycle()
   val history by vm.calcHistory.collectAsStateWithLifecycle()
   var expr by remember { mutableStateOf("") }
   var scientific by remember { mutableStateOf(false) }
   var useDegrees by remember { mutableStateOf(true) }
   var showHistory by remember { mutableStateOf(false) }
+  var fullPrecisionDisplay by remember { mutableStateOf(false) }
   var finalOutput by remember { mutableStateOf<CalculatorEngine.EvalResult?>(null) }
   var errorMsg by remember { mutableStateOf<String?>(null) }
+
+  val displayDecimals = if (fullPrecisionDisplay) 8 else prefs.defaultDecimalPlaces
 
   val livePreview = remember(expr, useDegrees) {
     if (expr.isBlank()) null else CalculatorEngine.evaluate(expr, useDegrees).getOrNull()
@@ -92,7 +101,10 @@ fun StandardCalculatorScreen(vm: MainViewModel) {
       horizontalArrangement = Arrangement.SpaceBetween,
       verticalAlignment = Alignment.CenterVertically,
     ) {
-      Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+      Row(
+        modifier = Modifier.weight(1f).horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+      ) {
         FilterChip(
           selected = !scientific,
           onClick = { scientific = false },
@@ -112,6 +124,11 @@ fun StandardCalculatorScreen(vm: MainViewModel) {
             label = { Text(if (useDegrees) "DEG" else "RAD") },
           )
         }
+        FilterChip(
+          selected = fullPrecisionDisplay,
+          onClick = { fullPrecisionDisplay = !fullPrecisionDisplay },
+          label = { Text("${displayDecimals}dp") },
+        )
       }
       IconButton(onClick = { showHistory = !showHistory }) {
         Icon(Icons.Default.History, contentDescription = "Calculation History")
@@ -127,7 +144,8 @@ fun StandardCalculatorScreen(vm: MainViewModel) {
           textAlign = TextAlign.End,
         )
         Spacer(Modifier.height(6.dp))
-        val displayVal = finalOutput?.formatted ?: livePreview?.formatted ?: "0"
+        val activeNum = finalOutput?.numericValue ?: livePreview?.numericValue
+        val displayVal = if (activeNum != null) CalculatorEngine.formatNumber(activeNum, displayDecimals) else "0"
         Text(
           text = errorMsg ?: displayVal,
           style = OmniTextStyles.tabularDisplay(MaterialTheme.typography.displayMedium),
@@ -139,12 +157,18 @@ fun StandardCalculatorScreen(vm: MainViewModel) {
         if (full != null) {
           Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
-              "Copy full ($full)",
+              "Full ($full)",
               style = OmniTextStyles.tabularBody(MaterialTheme.typography.labelSmall),
               color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             IconButton(onClick = { copyToClipboard(context, "Calculator Result", full) }) {
               Icon(Icons.Default.ContentCopy, contentDescription = "Copy result", tint = MaterialTheme.colorScheme.primary)
+            }
+            IconButton(onClick = {
+              val summary = if (expr.isNotBlank()) "$expr = $full" else full
+              shareTextContent(context, "OmniKit Calculation", summary)
+            }) {
+              Icon(Icons.Default.Share, contentDescription = "Share result", tint = MaterialTheme.colorScheme.primary)
             }
           }
         }
@@ -153,13 +177,31 @@ fun StandardCalculatorScreen(vm: MainViewModel) {
 
     if (showHistory) {
       OmniCard(modifier = Modifier.weight(1f)) {
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-          Text("History", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+        Row(
+          modifier = Modifier.fillMaxWidth(),
+          horizontalArrangement = Arrangement.SpaceBetween,
+          verticalAlignment = Alignment.CenterVertically,
+        ) {
+          Text("History (${history.size})", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
           if (history.isNotEmpty()) {
-            TextButton(onClick = { vm.clearCalcHistory() }) {
-              Icon(Icons.Default.Delete, contentDescription = null)
-              Spacer(Modifier.width(4.dp))
-              Text("Clear")
+            Row(verticalAlignment = Alignment.CenterVertically) {
+              IconButton(onClick = {
+                val txt = history.joinToString("\n") { "${it.expression} = ${it.result}" }
+                shareTextContent(context, "OmniKit Calculation History", txt)
+              }) {
+                Icon(Icons.Default.Share, contentDescription = "Share History")
+              }
+              IconButton(onClick = {
+                val txt = history.joinToString("\n") { "${it.expression} = ${it.result}" }
+                shareFileBytes(context, "omnikit_calc_history.txt", "text/plain", txt.toByteArray(), "Export History")
+              }) {
+                Icon(Icons.Default.Download, contentDescription = "Export History")
+              }
+              TextButton(onClick = { vm.clearCalcHistory() }) {
+                Icon(Icons.Default.Delete, contentDescription = null, modifier = Modifier.size(16.dp))
+                Spacer(Modifier.width(4.dp))
+                Text("Clear")
+              }
             }
           }
         }
@@ -172,10 +214,20 @@ fun StandardCalculatorScreen(vm: MainViewModel) {
           )
         } else {
           LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            items(history) { item ->
-              OmniCard(onClick = { expr = item.result; finalOutput = null; showHistory = false }, padding = 10.dp) {
-                Text(item.expression, style = OmniTextStyles.tabularBody(MaterialTheme.typography.bodySmall), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text("= ${item.result}", style = OmniTextStyles.tabularTitle(MaterialTheme.typography.titleMedium), color = MaterialTheme.colorScheme.primary)
+            items(history, key = { it.id }) { item ->
+              OmniCard(onClick = { expr = item.result; finalOutput = null; errorMsg = null; showHistory = false }, padding = 10.dp) {
+                Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                  Column(modifier = Modifier.weight(1f)) {
+                    Text(item.expression, style = OmniTextStyles.tabularBody(MaterialTheme.typography.bodySmall), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("= ${item.result}", style = OmniTextStyles.tabularTitle(MaterialTheme.typography.titleMedium), color = MaterialTheme.colorScheme.primary)
+                  }
+                  TextButton(onClick = { expr = item.expression; finalOutput = null; errorMsg = null; showHistory = false }) {
+                    Text("Reuse")
+                  }
+                  IconButton(onClick = { vm.deleteCalcHistoryItem(item.id) }) {
+                    Icon(Icons.Default.Delete, contentDescription = "Delete item", tint = MaterialTheme.colorScheme.error)
+                  }
+                }
               }
             }
           }
@@ -186,17 +238,19 @@ fun StandardCalculatorScreen(vm: MainViewModel) {
         if (scientific) {
           val sciRows = listOf(
             listOf("sin(", "cos(", "tan(", "√(", "^"),
-            listOf("ln(", "log(", "π", "e", "!"),
+            listOf("asin(", "acos(", "atan(", "exp(", "cbrt("),
+            listOf("ln(", "log(", "sinh(", "cosh(", "tanh("),
+            listOf("log2(", "abs(", "π", "e", "!"),
           )
           sciRows.forEach { row ->
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
               row.forEach { key ->
                 val insert = if (key == "√(") "sqrt(" else key
                 OmniOutlinedButton(
                   onClick = { expr += insert; errorMsg = null; finalOutput = null },
                   modifier = Modifier.weight(1f),
                 ) {
-                  Text(key, maxLines = 1)
+                  Text(key, maxLines = 1, style = MaterialTheme.typography.labelSmall)
                 }
               }
             }
@@ -226,8 +280,9 @@ fun StandardCalculatorScreen(vm: MainViewModel) {
                     res.onSuccess {
                       finalOutput = it
                       errorMsg = null
-                      vm.addCalcHistory(expr, it.formatted)
-                      expr = it.formatted
+                      val formatted = CalculatorEngine.formatNumber(it.numericValue, displayDecimals)
+                      vm.addCalcHistory(expr, formatted)
+                      expr = formatted
                     }.onFailure {
                       errorMsg = it.message ?: "Error"
                     }
@@ -274,6 +329,7 @@ fun StandardCalculatorScreen(vm: MainViewModel) {
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun PercentageCalculatorScreen() {
+  val context = LocalContext.current
   var mode by remember { mutableStateOf(MathStatsFinanceEngine.PercentageMode.X_PERCENT_OF_Y) }
   var xText by remember { mutableStateOf("15") }
   var yText by remember { mutableStateOf("2000") }
@@ -321,7 +377,12 @@ fun PercentageCalculatorScreen() {
           style = OmniTextStyles.tabularDisplay(MaterialTheme.typography.displaySmall),
         )
         Spacer(Modifier.height(10.dp))
-        OmniCopyRow("Formula & Result", res.formula, isMonospace = true)
+        OmniCopyRow(
+          label = "Formula & Result",
+          value = res.formula,
+          isMonospace = true,
+          onShare = { shareTextContent(context, mode.title, "${mode.title}\n${res.formula}") },
+        )
       }
     }?.onFailure { err ->
       OmniBannerCard(title = "Calculation Error", message = err.message ?: "Invalid input", kind = OmniBannerKind.ERROR)
@@ -331,6 +392,7 @@ fun PercentageCalculatorScreen() {
 
 @Composable
 fun DiscountCalculatorScreen() {
+  val context = LocalContext.current
   var priceStr by remember { mutableStateOf("1200") }
   var disc1Str by remember { mutableStateOf("20") }
   var disc2Str by remember { mutableStateOf("10") }
@@ -345,6 +407,7 @@ fun DiscountCalculatorScreen() {
   val d1 = disc1Str.toDoubleOrNull() ?: 0.0
   val d2 = disc2Str.toDoubleOrNull() ?: 0.0
   val coupon = couponStr.toDoubleOrNull() ?: 0.0
+  val invalidDiscount = d1 !in 0.0..100.0 || d2 !in 0.0..100.0 || p < 0.0 || coupon < 0.0
   val res = MathStatsFinanceEngine.calculateDiscount(p, listOf(d1, d2).filter { it > 0 }, coupon)
 
   Column(
@@ -362,6 +425,10 @@ fun DiscountCalculatorScreen() {
       }
       Spacer(Modifier.height(8.dp))
       OutlinedTextField(value = couponStr, onValueChange = { couponStr = it }, label = { Text("Flat Coupon Deduction") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.fillMaxWidth())
+      if (invalidDiscount) {
+        Spacer(Modifier.height(6.dp))
+        Text("Out-of-range inputs are automatically clamped to valid bounds (0..100% and ≥ 0).", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+      }
     }
 
     OmniCard {
@@ -388,7 +455,18 @@ fun DiscountCalculatorScreen() {
         )
       }
       Spacer(Modifier.height(10.dp))
-      OmniCopyRow("Money Saved", "${CalculatorEngine.formatNumber(res.totalSaved, 2)} (${CalculatorEngine.formatNumber(res.effectivePercent, 2)}% effective)")
+      val savedSummary = "${CalculatorEngine.formatNumber(res.totalSaved, 2)} (${CalculatorEngine.formatNumber(res.effectivePercent, 2)}% effective)"
+      OmniCopyRow(
+        label = "Money Saved",
+        value = savedSummary,
+        onShare = {
+          shareTextContent(
+            context,
+            "Discount Summary",
+            "Original: ${CalculatorEngine.formatNumber(res.originalPrice, 2)}\nFinal Price: ${CalculatorEngine.formatNumber(res.finalPrice, 2)}\nSaved: $savedSummary",
+          )
+        },
+      )
     }
 
     OmniCard {
@@ -416,9 +494,14 @@ fun DiscountCalculatorScreen() {
         OutlinedTextField(value = reverseFinalStr, onValueChange = { reverseFinalStr = it }, label = { Text("Final Paid Price") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.weight(1f))
         OutlinedTextField(value = reverseDiscStr, onValueChange = { reverseDiscStr = it }, label = { Text("Discount %") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.weight(1f))
       }
-      val orig = MathStatsFinanceEngine.reverseOriginalFromDiscount(reverseFinalStr.toDoubleOrNull() ?: 0.0, reverseDiscStr.toDoubleOrNull() ?: 0.0)
+      val rDisc = reverseDiscStr.toDoubleOrNull() ?: 0.0
+      val orig = MathStatsFinanceEngine.reverseOriginalFromDiscount(reverseFinalStr.toDoubleOrNull() ?: 0.0, rDisc)
       Spacer(Modifier.height(8.dp))
-      OmniCopyRow("Original Price Before Discount", CalculatorEngine.formatNumber(orig, 2))
+      if (rDisc >= 100.0) {
+        Text("Discount of 100% or higher has no finite original price.", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+      } else {
+        OmniCopyRow("Original Price Before Discount", CalculatorEngine.formatNumber(orig, 2))
+      }
     }
   }
 }
@@ -426,6 +509,7 @@ fun DiscountCalculatorScreen() {
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun TipCalculatorScreen() {
+  val context = LocalContext.current
   var billStr by remember { mutableStateOf("100") }
   var tipPctStr by remember { mutableStateOf("15") }
   var useCustomTip by remember { mutableStateOf(false) }
@@ -474,7 +558,17 @@ fun TipCalculatorScreen() {
       Spacer(Modifier.height(6.dp))
       OmniCopyRow("Tip Per Person", CalculatorEngine.formatNumber(res.tipPerPerson, 2))
       Spacer(Modifier.height(6.dp))
-      OmniCopyRow("Total Per Person", CalculatorEngine.formatNumber(res.totalPerPerson, 2))
+      OmniCopyRow(
+        label = "Total Per Person",
+        value = CalculatorEngine.formatNumber(res.totalPerPerson, 2),
+        onShare = {
+          shareTextContent(
+            context,
+            "Tip & Bill Split",
+            "Bill: ${CalculatorEngine.formatNumber(bill, 2)}\nTip: ${CalculatorEngine.formatNumber(res.tipAmount, 2)}\nTotal: ${CalculatorEngine.formatNumber(res.totalBill, 2)}\nPer Person ($people): ${CalculatorEngine.formatNumber(res.totalPerPerson, 2)}",
+          )
+        },
+      )
     }
 
     OmniCard {
@@ -489,9 +583,16 @@ fun TipCalculatorScreen() {
       val sumShares = shares.sum()
       if (shares.isNotEmpty() && sumShares > 0) {
         Spacer(Modifier.height(8.dp))
+        Text(
+          "Total Weight: ${CalculatorEngine.formatNumber(sumShares, 2)} across ${shares.size} shares = 100% of ${CalculatorEngine.formatNumber(res.totalBill, 2)}",
+          style = MaterialTheme.typography.labelSmall,
+          color = MaterialTheme.colorScheme.primary,
+        )
+        Spacer(Modifier.height(4.dp))
         shares.forEachIndexed { idx, w ->
           val due = res.totalBill * (w / sumShares)
-          Text("Person ${idx + 1}: ${CalculatorEngine.formatNumber(due, 2)}")
+          val sharePct = (w / sumShares) * 100.0
+          Text("Person ${idx + 1} (${CalculatorEngine.formatNumber(sharePct, 1)}%): ${CalculatorEngine.formatNumber(due, 2)}")
         }
       }
     }

@@ -277,4 +277,101 @@ object UnitPriceComparatorEngine {
       absoluteDiffInTargetCurrency = maxP - minP,
     )
   }
+
+  data class ProductOffer(
+    val id: Long,
+    val name: String,
+    val qty: Double,
+    val unit: ProductUnit,
+    val price: Double,
+    val rateToTarget: Double,
+  )
+
+  data class EvaluatedProductOffer(
+    val offer: ProductOffer,
+    val pricePerNorm: Double,
+    val pricePerMacro: Double,
+    val convertedTotalPrice: Double,
+    val percentMoreThanCheapest: Double,
+    val rank: Int,
+  )
+
+  data class MultiUnitPriceResult(
+    val compatible: Boolean,
+    val errorMessage: String? = null,
+    val normUnitLabel: String = "",
+    val macroUnitLabel: String = "",
+    val items: List<EvaluatedProductOffer> = emptyList(),
+    val cheapestName: String = "",
+    val costliestName: String = "",
+    val maxSpreadPercent: Double = 0.0,
+  )
+
+  fun compareMultiple(offers: List<ProductOffer>): MultiUnitPriceResult {
+    if (offers.size < 2) {
+      return MultiUnitPriceResult(compatible = false, errorMessage = "Add at least 2 products to compare.")
+    }
+    val dim = offers.first().unit.dimension
+    if (offers.any { it.unit.dimension != dim }) {
+      val dims = offers.map { it.unit.dimension.label }.distinct().joinToString(" vs ")
+      return MultiUnitPriceResult(compatible = false, errorMessage = "Incompatible unit dimensions: $dims.")
+    }
+    if (offers.any { it.qty <= 0 || it.price < 0 || it.rateToTarget <= 0 }) {
+      return MultiUnitPriceResult(compatible = false, errorMessage = "All quantities must be > 0 and prices >= 0.")
+    }
+
+    val (normFactor, normLabel) = when (dim) {
+      ProductDimension.WEIGHT -> 100.0 to "100 g"
+      ProductDimension.VOLUME -> 100.0 to "100 mL"
+      ProductDimension.COUNT -> 1.0 to "item"
+      ProductDimension.LENGTH -> 1.0 to "metre"
+      ProductDimension.AREA -> 1.0 to "m²"
+    }
+    val (macroFactor, macroLabel) = when (dim) {
+      ProductDimension.WEIGHT -> 1000.0 to "1 kg"
+      ProductDimension.VOLUME -> 1000.0 to "1 L"
+      ProductDimension.COUNT -> 1.0 to "item"
+      ProductDimension.LENGTH -> 1.0 to "metre"
+      ProductDimension.AREA -> 1.0 to "m²"
+    }
+
+    val raw = offers.map { o ->
+      val baseQty = o.qty * o.unit.factorToBase
+      val convertedPrice = o.price * o.rateToTarget
+      val perNorm = (convertedPrice / baseQty) * normFactor
+      val perMacro = (convertedPrice / baseQty) * macroFactor
+      Triple(o, perNorm, perMacro) to convertedPrice
+    }
+    val minPerNorm = raw.minOf { it.first.second }
+    val maxPerNorm = raw.maxOf { it.first.second }
+    val sortedByPrice = raw.sortedBy { it.first.second }
+    val rankMap = sortedByPrice.mapIndexed { idx, entry -> entry.first.first.id to (idx + 1) }.toMap()
+
+    val evaluated = raw.map { (triple, convPrice) ->
+      val (offer, perNorm, perMacro) = triple
+      val pctMore = if (minPerNorm > 0) ((perNorm - minPerNorm) / minPerNorm) * 100.0 else 0.0
+      EvaluatedProductOffer(
+        offer = offer,
+        pricePerNorm = perNorm,
+        pricePerMacro = perMacro,
+        convertedTotalPrice = convPrice,
+        percentMoreThanCheapest = pctMore,
+        rank = rankMap[offer.id] ?: 1,
+      )
+    }
+
+    val cheapest = sortedByPrice.first().first.first.name
+    val costliest = sortedByPrice.last().first.first.name
+    val spread = if (maxPerNorm > 0) ((maxPerNorm - minPerNorm) / maxPerNorm) * 100.0 else 0.0
+
+    return MultiUnitPriceResult(
+      compatible = true,
+      normUnitLabel = normLabel,
+      macroUnitLabel = macroLabel,
+      items = evaluated,
+      cheapestName = if (kotlin.math.abs(maxPerNorm - minPerNorm) < 1e-9) "Equal value across products" else cheapest,
+      costliestName = costliest,
+      maxSpreadPercent = spread,
+    )
+  }
 }

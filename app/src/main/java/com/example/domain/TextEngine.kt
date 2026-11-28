@@ -328,15 +328,55 @@ object TextEngine {
   }
 
   // ---- Additional Text Tools ----
+  data class ByteEncodingInfo(
+    val encoding: String,
+    val bytes: Int,
+    val lossyCharCount: Int,
+  )
+
   fun byteSizes(text: String): List<Pair<String, Int>> {
     val encodings = listOf(
       "UTF-8" to Charsets.UTF_8,
       "UTF-16BE" to Charsets.UTF_16BE,
       "UTF-16LE" to Charsets.UTF_16LE,
+      "UTF-32BE" to Charset.forName("UTF-32BE"),
       "US-ASCII" to Charsets.US_ASCII,
       "ISO-8859-1" to Charset.forName("ISO-8859-1"),
     )
     return encodings.map { (name, cs) -> name to text.toByteArray(cs).size }
+  }
+
+  fun inspectByteEncodings(text: String): List<ByteEncodingInfo> {
+    val encodings = listOf(
+      "UTF-8" to Charsets.UTF_8,
+      "UTF-16BE" to Charsets.UTF_16BE,
+      "UTF-16LE" to Charsets.UTF_16LE,
+      "UTF-32BE" to Charset.forName("UTF-32BE"),
+      "US-ASCII" to Charsets.US_ASCII,
+      "ISO-8859-1" to Charset.forName("ISO-8859-1"),
+    )
+    return encodings.map { (name, cs) ->
+      val encoder = cs.newEncoder()
+      var lossy = 0
+      var i = 0
+      while (i < text.length) {
+        val cp = text.codePointAt(i)
+        val count = Character.charCount(cp)
+        val sub = text.substring(i, i + count)
+        if (!encoder.canEncode(sub)) lossy++
+        i += count
+      }
+      ByteEncodingInfo(name, text.toByteArray(cs).size, lossy)
+    }
+  }
+
+  fun countGraphemes(text: String): Int {
+    if (text.isEmpty()) return 0
+    val bi = BreakIterator.getCharacterInstance(Locale.getDefault())
+    bi.setText(text)
+    var count = 0
+    while (bi.next() != BreakIterator.DONE) count++
+    return count
   }
 
   enum class DiffOp { SAME, ADDED, REMOVED }

@@ -20,8 +20,19 @@ import org.w3c.dom.Node
 import org.xml.sax.InputSource
 
 object FormatterEngine {
+  private fun secureXmlFactory(ignoreWhitespace: Boolean = false): DocumentBuilderFactory =
+    DocumentBuilderFactory.newInstance().apply {
+      isIgnoringElementContentWhitespace = ignoreWhitespace
+      isExpandEntityReferences = false
+      runCatching { setFeature("http://apache.org/xml/features/disallow-doctype-decl", true) }
+      runCatching { setFeature("http://xml.org/sax/features/external-general-entities", false) }
+      runCatching { setFeature("http://xml.org/sax/features/external-parameter-entities", false) }
+    }
+
   fun formatJson(raw: String, indentSpaces: Int = 2, minify: Boolean = false): Result<String> = runCatching {
-    val tokener = JSONTokener(raw.trim())
+    val trimmed = raw.trim()
+    require(trimmed.isNotEmpty()) { "JSON input is empty" }
+    val tokener = JSONTokener(trimmed)
     val parsed = tokener.nextValue()
     val space = if (minify) 0 else indentSpaces.coerceIn(1, 8)
     when (parsed) {
@@ -32,10 +43,9 @@ object FormatterEngine {
   }
 
   fun formatXml(raw: String, indentSpaces: Int = 2): Result<String> = runCatching {
-    val factory = DocumentBuilderFactory.newInstance().apply {
-      isIgnoringElementContentWhitespace = true
-    }
-    val doc = factory.newDocumentBuilder().parse(InputSource(StringReader(raw.trim())))
+    val trimmed = raw.trim().removePrefix("\uFEFF")
+    require(trimmed.isNotEmpty()) { "XML input is empty" }
+    val doc = secureXmlFactory(ignoreWhitespace = true).newDocumentBuilder().parse(InputSource(StringReader(trimmed)))
     val transformer = TransformerFactory.newInstance().newTransformer().apply {
       setOutputProperty(OutputKeys.INDENT, "yes")
       setOutputProperty("{http://xml.apache.org/xslt}indent-amount", indentSpaces.toString())
@@ -110,8 +120,10 @@ object FormatterEngine {
   }
 
   fun xmlToJson(raw: String): Result<String> = runCatching {
-    val doc = DocumentBuilderFactory.newInstance().newDocumentBuilder()
-      .parse(InputSource(StringReader(raw.trim())))
+    val trimmed = raw.trim().removePrefix("\uFEFF")
+    require(trimmed.isNotEmpty()) { "XML input is empty" }
+    val doc = secureXmlFactory().newDocumentBuilder()
+      .parse(InputSource(StringReader(trimmed)))
     val root = doc.documentElement
     val out = JSONObject()
     out.put(root.nodeName, elementToJsonValue(root))
@@ -192,21 +204,23 @@ object FormatterEngine {
     val localFormatted: String,
   )
 
-  fun fromEpoch(value: Long, isMillis: Boolean): TimestampInfo {
+  fun fromEpoch(value: Long, isMillis: Boolean, use24HourClock: Boolean = true): TimestampInfo {
     val ms = if (isMillis) value else value * 1000L
     val inst = Instant.ofEpochMilli(ms)
     val local = inst.atZone(ZoneId.systemDefault())
+    val pattern = if (use24HourClock) "yyyy-MM-dd HH:mm:ss z" else "yyyy-MM-dd hh:mm:ss a z"
     return TimestampInfo(
       epochSeconds = ms / 1000L,
       epochMillis = ms,
       isoUtc = DateTimeFormatter.ISO_INSTANT.format(inst),
-      localFormatted = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss z").format(local),
+      localFormatted = DateTimeFormatter.ofPattern(pattern).format(local),
     )
   }
 
   data class RegexMatchItem(val index: Int, val start: Int, val end: Int, val value: String, val groups: List<String>)
 
   fun testRegex(pattern: String, input: String, ignoreCase: Boolean, multiline: Boolean): Result<List<RegexMatchItem>> = runCatching {
+    require(pattern.isNotEmpty()) { "Regex pattern cannot be empty" }
     val opts = mutableSetOf<RegexOption>()
     if (ignoreCase) opts += RegexOption.IGNORE_CASE
     if (multiline) opts += RegexOption.MULTILINE

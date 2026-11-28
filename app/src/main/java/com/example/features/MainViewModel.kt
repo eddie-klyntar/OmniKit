@@ -17,6 +17,7 @@ import androidx.lifecycle.viewModelScope
 import com.example.AppContainer
 import com.example.core.data.CalcHistoryEntity
 import com.example.core.data.DashboardSection
+import com.example.core.data.GeneratorPresetEntity
 import com.example.core.data.RateLookupResult
 import com.example.core.data.SavedPaletteEntity
 import com.example.core.data.TimerPresetEntity
@@ -112,6 +113,10 @@ class MainViewModel(
 
   fun timerPresets(kind: String): StateFlow<List<TimerPresetEntity>> =
     container.localStore.timerPresets(kind)
+      .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+  fun generatorPresets(kind: String): StateFlow<List<GeneratorPresetEntity>> =
+    container.localStore.generatorPresets(kind)
       .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
   private val _currencyLoading = MutableStateFlow(false)
@@ -252,9 +257,25 @@ class MainViewModel(
     viewModelScope.launch { container.prefsRepository.setOnboardingDismissed(dismissed) }
   }
 
+  fun toggleFavouriteUnitPair(pairKey: String) {
+    viewModelScope.launch { container.prefsRepository.toggleFavouriteUnitPair(pairKey) }
+  }
+
+  fun toggleFavouriteCurrency(code: String) {
+    viewModelScope.launch { container.prefsRepository.toggleFavouriteCurrency(code) }
+  }
+
+  fun recordRecentCurrency(code: String) {
+    viewModelScope.launch { container.prefsRepository.recordRecentCurrency(code) }
+  }
+
   // ---- Room Actions ----
   fun addCalcHistory(expr: String, result: String) {
     viewModelScope.launch { container.localStore.addCalcHistory(expr, result) }
+  }
+
+  fun deleteCalcHistoryItem(id: Long) {
+    viewModelScope.launch { container.localStore.deleteCalcHistoryById(id) }
   }
 
   fun clearCalcHistory() {
@@ -275,6 +296,14 @@ class MainViewModel(
 
   fun deleteTimerPreset(id: Long) {
     viewModelScope.launch { container.localStore.deleteTimerPreset(id) }
+  }
+
+  fun saveGeneratorPreset(kind: String, name: String, payloadJson: String) {
+    viewModelScope.launch { container.localStore.saveGeneratorPreset(kind, name, payloadJson) }
+  }
+
+  fun deleteGeneratorPreset(id: Long) {
+    viewModelScope.launch { container.localStore.deleteGeneratorPreset(id) }
   }
 
   // ---- Currency Actions ----

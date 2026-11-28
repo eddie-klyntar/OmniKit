@@ -12,13 +12,18 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.SwapVert
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenuItem
@@ -34,14 +39,17 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -66,22 +74,26 @@ import com.example.core.design.OmniSectionHeader
 import com.example.core.design.OmniTextStyles
 import com.example.core.design.OmniToolHintBanner
 import com.example.core.design.rememberOmniMotion
+import com.example.core.design.shareFileBytes
+import com.example.core.design.shareTextContent
 import com.example.domain.CalculatorEngine
+import com.example.domain.ProductDimension
 import com.example.domain.ProductUnit
 import com.example.domain.UnitCategory
 import com.example.domain.UnitConverterEngine
 import com.example.domain.UnitDef
 import com.example.domain.UnitPriceComparatorEngine
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
-fun UnitConverterScreen() {
+fun UnitConverterScreen(vm: MainViewModel) {
+  val context = LocalContext.current
+  val prefs by vm.prefs.collectAsStateWithLifecycle()
   var category by remember { mutableStateOf(UnitCategory.LENGTH) }
   val units = UnitConverterEngine.unitsByCategory[category].orEmpty()
   var fromUnit by remember(category) { mutableStateOf(units.first()) }
   var toUnit by remember(category) { mutableStateOf(units.getOrElse(1) { units.first() }) }
   var inputText by remember { mutableStateOf("1") }
-  var favPairs by remember { mutableStateOf(setOf("m->ft", "c->f", "kg->lb")) }
 
   var swapCount by remember { mutableIntStateOf(0) }
   val motion = rememberOmniMotion()
@@ -100,6 +112,38 @@ fun UnitConverterScreen() {
     modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
     verticalArrangement = Arrangement.spacedBy(12.dp),
   ) {
+    if (prefs.favouriteUnitPairs.isNotEmpty()) {
+      OmniCard {
+        OmniSectionHeader("Saved Favourites")
+        Spacer(Modifier.height(6.dp))
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+          prefs.favouriteUnitPairs.forEach { encoded ->
+            val catSplit = encoded.split(":")
+            val pairCat = catSplit.getOrNull(0)?.let { name -> runCatching { UnitCategory.valueOf(name) }.getOrNull() }
+            val arrowParts = (catSplit.getOrNull(1) ?: encoded).split("->")
+            val fromId = arrowParts.getOrNull(0).orEmpty()
+            val toId = arrowParts.getOrNull(1).orEmpty()
+            FilterChip(
+              selected = pairCat == category && fromUnit.id == fromId && toUnit.id == toId,
+              onClick = {
+                val targetCat = pairCat ?: UnitCategory.entries.firstOrNull { c ->
+                  val list = UnitConverterEngine.unitsByCategory[c].orEmpty()
+                  list.any { it.id == fromId } && list.any { it.id == toId }
+                }
+                if (targetCat != null) {
+                  category = targetCat
+                  val list = UnitConverterEngine.unitsByCategory[targetCat].orEmpty()
+                  list.firstOrNull { it.id == fromId }?.let { fromUnit = it }
+                  list.firstOrNull { it.id == toId }?.let { toUnit = it }
+                }
+              },
+              label = { Text("$fromId → $toId") },
+            )
+          }
+        }
+      }
+    }
+
     Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
       UnitCategory.entries.forEach { cat ->
         FilterChip(selected = category == cat, onClick = { category = cat }, label = { Text(cat.title) })
@@ -134,33 +178,74 @@ fun UnitConverterScreen() {
     }
 
     if (converted != null) {
+      val displayStr = "${CalculatorEngine.formatNumber(converted, prefs.defaultDecimalPlaces)} ${toUnit.symbol}"
+      val fullStr = "${CalculatorEngine.formatNumber(converted, 10)} ${toUnit.symbol}"
       OmniCard {
         Text("Converted Value", style = MaterialTheme.typography.labelMedium)
         OmniAnimatedResultText(
-          text = "${CalculatorEngine.formatNumber(converted, 8)} ${toUnit.symbol}",
+          text = displayStr,
           style = OmniTextStyles.tabularDisplay(MaterialTheme.typography.headlineMedium),
         )
         Spacer(Modifier.height(8.dp))
-        OmniCopyRow("${fromUnit.name} → ${toUnit.name}", "${CalculatorEngine.formatNumber(converted, 10)} ${toUnit.symbol}")
+        OmniCopyRow(
+          label = "${fromUnit.name} → ${toUnit.name}",
+          value = fullStr,
+          onShare = {
+            shareTextContent(
+              context,
+              "Unit Conversion",
+              "${inputText.trim()} ${fromUnit.symbol} = $fullStr (${category.title})",
+            )
+          },
+        )
         Spacer(Modifier.height(8.dp))
-        val pairKey = "${fromUnit.id}->${toUnit.id}"
-        TextButton(onClick = {
-          favPairs = if (pairKey in favPairs) favPairs - pairKey else favPairs + pairKey
-        }) {
-          Text(if (pairKey in favPairs) "★ Saved in Quick Favourites" else "☆ Save Conversion Pair")
+        val pairKey = "${category.name}:${fromUnit.id}->${toUnit.id}"
+        val isSaved = pairKey in prefs.favouriteUnitPairs
+        TextButton(onClick = { vm.toggleFavouriteUnitPair(pairKey) }) {
+          Text(if (isSaved) "★ Saved in Favourites" else "☆ Save Conversion Pair")
         }
       }
     }
 
     if (num != null) {
       OmniCard {
-        OmniSectionHeader("All ${category.title} Conversions")
+        OmniSectionHeader(
+          title = "All ${category.title} Conversions",
+          action = {
+            Row {
+              IconButton(onClick = {
+                val report = buildString {
+                  appendLine("${category.title} Conversions for $num ${fromUnit.symbol}")
+                  units.forEach { u ->
+                    val v = UnitConverterEngine.convert(num, fromUnit, u)
+                    appendLine("${u.name} (${u.symbol}): ${CalculatorEngine.formatNumber(v, 6)}")
+                  }
+                }
+                shareTextContent(context, "${category.title} Table", report)
+              }) {
+                Icon(Icons.Default.Share, contentDescription = "Share Conversion Table")
+              }
+              IconButton(onClick = {
+                val report = buildString {
+                  appendLine("${category.title} Conversions for $num ${fromUnit.symbol}")
+                  units.forEach { u ->
+                    val v = UnitConverterEngine.convert(num, fromUnit, u)
+                    appendLine("${u.name} (${u.symbol}): ${CalculatorEngine.formatNumber(v, 6)}")
+                  }
+                }
+                shareFileBytes(context, "omnikit_${category.name.lowercase()}_conversions.txt", "text/plain", report.toByteArray(), "Export Table")
+              }) {
+                Icon(Icons.Default.Download, contentDescription = "Export Conversion Table")
+              }
+            }
+          },
+        )
         Spacer(Modifier.height(6.dp))
         units.forEach { u ->
           val v = UnitConverterEngine.convert(num, fromUnit, u)
           Row(modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp), horizontalArrangement = Arrangement.SpaceBetween) {
             Text("${u.name} (${u.symbol})", style = MaterialTheme.typography.bodyMedium)
-            Text(CalculatorEngine.formatNumber(v, 6), fontWeight = FontWeight.SemiBold)
+            Text(CalculatorEngine.formatNumber(v, prefs.defaultDecimalPlaces.coerceAtLeast(4)), fontWeight = FontWeight.SemiBold)
           }
         }
       }
@@ -192,27 +277,39 @@ private fun UnitDropdown(label: String, options: List<UnitDef>, selected: UnitDe
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun CurrencyConverterScreen(vm: MainViewModel) {
+  val context = LocalContext.current
   val prefs by vm.prefs.collectAsStateWithLifecycle()
   val isLoading by vm.currencyLoading.collectAsStateWithLifecycle()
   val statusMsg by vm.currencyStatusMessage.collectAsStateWithLifecycle()
   val sem = LocalSemanticColors.current
 
   var amountStr by remember { mutableStateOf("100") }
-  var fromCode by remember { mutableStateOf("USD") }
-  var toCode by remember { mutableStateOf("INR") }
+  var fromCode by remember { mutableStateOf(prefs.defaultCurrencyCode.ifBlank { "USD" }) }
+  var toCode by remember { mutableStateOf(if (prefs.defaultCurrencyCode == "INR") "USD" else "INR") }
+  var initializedFromPrefs by remember { mutableStateOf(false) }
+  LaunchedEffect(prefs.defaultCurrencyCode) {
+    if (!initializedFromPrefs && prefs.defaultCurrencyCode.isNotBlank()) {
+      fromCode = prefs.defaultCurrencyCode
+      if (toCode == fromCode) toCode = if (fromCode == "USD") "INR" else "USD"
+      initializedFromPrefs = true
+    }
+  }
+
   var searchQuery by remember { mutableStateOf("") }
   var pickingForFrom by remember { mutableStateOf<Boolean?>(null) }
   var showManualDialog by remember { mutableStateOf(false) }
   var manualRateInput by remember { mutableStateOf("") }
-  var recentCodes by remember { mutableStateOf(listOf("USD", "EUR", "INR", "GBP", "JPY")) }
-  var favCodes by remember { mutableStateOf(setOf("USD", "INR", "EUR")) }
+
+  val quickCodes = remember(prefs.favouriteCurrencies, prefs.recentCurrencies) {
+    (prefs.favouriteCurrencies + prefs.recentCurrencies + listOf("USD", "EUR", "INR", "GBP", "JPY")).distinct().take(10)
+  }
 
   val rateInfo = remember(fromCode, toCode, prefs.currencyCacheJson, prefs.currencyManualRatesJson, prefs.currencyLastUpdatedMs) {
     vm.resolveCurrencyRate(fromCode, toCode)
   }
   val fromInfo = CurrencyCatalog.find(fromCode)
   val toInfo = CurrencyCatalog.find(toCode)
-  val amount = amountStr.toDoubleOrNull() ?: 0.0
+  val amount = (amountStr.toDoubleOrNull() ?: 0.0).coerceAtLeast(0.0)
   val converted = rateInfo.rate?.let { amount * it }
 
   Column(
@@ -277,11 +374,15 @@ fun CurrencyConverterScreen(vm: MainViewModel) {
       }
       Spacer(Modifier.height(8.dp))
       FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        recentCodes.forEach { code ->
+        quickCodes.forEach { code ->
+          val isFav = code in prefs.favouriteCurrencies
           FilterChip(
             selected = code == toCode,
-            onClick = { toCode = code },
-            label = { Text((if (code in favCodes) "★ " else "") + code) },
+            onClick = {
+              toCode = code
+              vm.recordRecentCurrency(code)
+            },
+            label = { Text((if (isFav) "★ " else "") + code) },
           )
         }
       }
@@ -289,9 +390,10 @@ fun CurrencyConverterScreen(vm: MainViewModel) {
 
     OmniCard {
       if (converted != null && rateInfo.rate != null) {
+        val formattedConverted = "${toInfo.symbol} ${CalculatorEngine.formatNumber(converted, prefs.defaultDecimalPlaces)} ${toInfo.code}"
         Text("${fromInfo.symbol} ${CalculatorEngine.formatNumber(amount, 2)} ${fromInfo.code} =", style = MaterialTheme.typography.bodyMedium)
         Text(
-          "${toInfo.symbol} ${CalculatorEngine.formatNumber(converted, 4)} ${toInfo.code}",
+          text = formattedConverted,
           style = MaterialTheme.typography.headlineMedium,
           color = MaterialTheme.colorScheme.primary,
           fontWeight = FontWeight.Bold,
@@ -299,7 +401,19 @@ fun CurrencyConverterScreen(vm: MainViewModel) {
         Spacer(Modifier.height(6.dp))
         Text("1 $fromCode = ${CalculatorEngine.formatNumber(rateInfo.rate, 6)} $toCode", style = MaterialTheme.typography.bodySmall)
         Spacer(Modifier.height(8.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        OmniCopyRow(
+          label = "Conversion Summary",
+          value = "${CalculatorEngine.formatNumber(amount, 2)} $fromCode = $formattedConverted",
+          onShare = {
+            shareTextContent(
+              context,
+              "Currency Conversion",
+              "${fromInfo.symbol} ${CalculatorEngine.formatNumber(amount, 2)} $fromCode = $formattedConverted\nRate: 1 $fromCode = ${CalculatorEngine.formatNumber(rateInfo.rate, 6)} $toCode (${rateInfo.source.label})",
+            )
+          },
+        )
+        Spacer(Modifier.height(8.dp))
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
           OmniOutlinedButton(onClick = {
             manualRateInput = CalculatorEngine.formatNumber(rateInfo.rate, 6)
             showManualDialog = true
@@ -345,15 +459,13 @@ fun CurrencyConverterScreen(vm: MainViewModel) {
               ) {
                 TextButton(onClick = {
                   if (isFrom) fromCode = c.code else toCode = c.code
-                  recentCodes = (listOf(c.code) + recentCodes).distinct().take(6)
+                  vm.recordRecentCurrency(c.code)
                   pickingForFrom = null
                 }, modifier = Modifier.weight(1f)) {
                   Text("${c.code} (${c.symbol}) — ${c.name}", modifier = Modifier.fillMaxWidth())
                 }
-                TextButton(onClick = {
-                  favCodes = if (c.code in favCodes) favCodes - c.code else favCodes + c.code
-                }) {
-                  Text(if (c.code in favCodes) "★" else "☆")
+                TextButton(onClick = { vm.toggleFavouriteCurrency(c.code) }) {
+                  Text(if (c.code in prefs.favouriteCurrencies) "★" else "☆")
                 }
               }
             }
@@ -390,84 +502,155 @@ fun CurrencyConverterScreen(vm: MainViewModel) {
   }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+private data class ProductOfferDraft(
+  val id: Long,
+  val name: String,
+  val qty: String,
+  val unit: ProductUnit,
+  val price: String,
+  val currency: String,
+)
+
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun UnitPriceComparatorScreen(vm: MainViewModel) {
+  val context = LocalContext.current
   val prefs by vm.prefs.collectAsStateWithLifecycle()
-  var targetCurrency by remember { mutableStateOf("INR") }
-  var qtyAStr by remember { mutableStateOf("100") }
-  var unitA by remember { mutableStateOf(ProductUnit.GRAM) }
-  var priceAStr by remember { mutableStateOf("100") }
-  var curA by remember { mutableStateOf("INR") }
-
-  var qtyBStr by remember { mutableStateOf("100") }
-  var unitB by remember { mutableStateOf(ProductUnit.GRAM) }
-  var priceBStr by remember { mutableStateOf("0.50") }
-  var curB by remember { mutableStateOf("USD") }
-
-  val rateA = remember(curA, targetCurrency, prefs.currencyCacheJson, prefs.currencyManualRatesJson) {
-    vm.resolveCurrencyRate(curA, targetCurrency)
-  }
-  val rateB = remember(curB, targetCurrency, prefs.currencyCacheJson, prefs.currencyManualRatesJson) {
-    vm.resolveCurrencyRate(curB, targetCurrency)
+  var targetCurrency by remember { mutableStateOf(prefs.defaultCurrencyCode.ifBlank { "INR" }) }
+  var nextId by remember { mutableIntStateOf(3) }
+  val offers = remember {
+    mutableStateListOf(
+      ProductOfferDraft(1L, "Product A", "500", ProductUnit.GRAM, "120", "INR"),
+      ProductOfferDraft(2L, "Product B", "1", ProductUnit.KILOGRAM, "2.50", "USD"),
+    )
   }
 
-  val comparison = remember(qtyAStr, unitA, priceAStr, rateA.rate, qtyBStr, unitB, priceBStr, rateB.rate) {
-    val qA = qtyAStr.toDoubleOrNull() ?: 0.0
-    val pA = priceAStr.toDoubleOrNull() ?: 0.0
-    val qB = qtyBStr.toDoubleOrNull() ?: 0.0
-    val pB = priceBStr.toDoubleOrNull() ?: 0.0
-    val rA = rateA.rate ?: 1.0
-    val rB = rateB.rate ?: 1.0
-    UnitPriceComparatorEngine.compare(qA, unitA, pA, rA, qB, unitB, pB, rB)
+  val domainOffers = offers.map { d ->
+    val r = vm.resolveCurrencyRate(d.currency, targetCurrency).rate ?: 1.0
+    UnitPriceComparatorEngine.ProductOffer(
+      id = d.id,
+      name = d.name.ifBlank { "Product ${d.id}" },
+      qty = d.qty.toDoubleOrNull() ?: 0.0,
+      unit = d.unit,
+      price = d.price.toDoubleOrNull() ?: 0.0,
+      rateToTarget = r,
+    )
   }
+  val comparison = remember(domainOffers, prefs.currencyCacheJson, prefs.currencyManualRatesJson, targetCurrency) {
+    UnitPriceComparatorEngine.compareMultiple(domainOffers)
+  }
+  val sym = CurrencyCatalog.find(targetCurrency).symbol
 
   Column(
     modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
     verticalArrangement = Arrangement.spacedBy(12.dp),
   ) {
     OmniCard {
-      OmniSectionHeader("Comparison Currency")
+      OmniSectionHeader(
+        title = "Comparison Currency (${offers.size} products)",
+        action = {
+          if (offers.size < 8) {
+            TextButton(onClick = {
+              val labelChar = ('A'.code + offers.size).toChar()
+              offers.add(
+                ProductOfferDraft(
+                  id = nextId.toLong(),
+                  name = "Product $labelChar",
+                  qty = "100",
+                  unit = offers.firstOrNull()?.unit ?: ProductUnit.GRAM,
+                  price = "10",
+                  currency = targetCurrency,
+                ),
+              )
+              nextId++
+            }) {
+              Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
+              Spacer(Modifier.width(4.dp))
+              Text("Add Product")
+            }
+          }
+        },
+      )
       Spacer(Modifier.height(6.dp))
       CurrencyPickerChipRow(selected = targetCurrency, onSelect = { targetCurrency = it })
     }
 
-    ProductEntryCard("Product A", qtyAStr, { qtyAStr = it }, unitA, { unitA = it }, priceAStr, { priceAStr = it }, curA, { curA = it })
-    ProductEntryCard("Product B", qtyBStr, { qtyBStr = it }, unitB, { unitB = it }, priceBStr, { priceBStr = it }, curB, { curB = it })
+    offers.forEachIndexed { idx, draft ->
+      ProductEntryCard(
+        name = draft.name,
+        onName = { offers[idx] = draft.copy(name = it) },
+        qty = draft.qty,
+        onQty = { offers[idx] = draft.copy(qty = it) },
+        unit = draft.unit,
+        onUnit = { offers[idx] = draft.copy(unit = it) },
+        price = draft.price,
+        onPrice = { offers[idx] = draft.copy(price = it) },
+        currency = draft.currency,
+        onCurrency = { offers[idx] = draft.copy(currency = it) },
+        canDelete = offers.size > 2,
+        onDelete = { offers.removeAt(idx) },
+      )
+    }
 
     if (!comparison.compatible) {
       OmniBannerCard(
-        title = "Incompatible Dimensions",
-        message = comparison.errorMessage ?: "Incompatible comparison",
+        title = "Incompatible Comparison",
+        message = comparison.errorMessage ?: "All products must share the same dimension and positive quantities.",
         kind = OmniBannerKind.ERROR,
       )
     } else {
-      val sym = CurrencyCatalog.find(targetCurrency).symbol
       OmniBannerCard(
-        title = "Best Value: ${comparison.cheapestLabel}",
-        message = "${CalculatorEngine.formatNumber(comparison.percentCheaper, 2)}% cheaper (${sym}${CalculatorEngine.formatNumber(comparison.absoluteDiffInTargetCurrency, 2)} saved per ${comparison.normUnitLabel})",
+        title = "Best Value: ${comparison.cheapestName}",
+        message = "Spread across ${comparison.items.size} products: up to ${CalculatorEngine.formatNumber(comparison.maxSpreadPercent, 2)}% difference vs ${comparison.costliestName}",
         kind = OmniBannerKind.SUCCESS,
       )
       OmniCard {
+        val sorted = comparison.items.sortedBy { it.rank }
+        val cs = MaterialTheme.colorScheme
+        val sem = LocalSemanticColors.current
         OmniBarChart(
-          bars = listOf(
-            BarDatum("Product A", comparison.pricePerNormA, "$sym ${CalculatorEngine.formatNumber(comparison.pricePerNormA, 2)}", MaterialTheme.colorScheme.primary),
-            BarDatum("Product B", comparison.pricePerNormB, "$sym ${CalculatorEngine.formatNumber(comparison.pricePerNormB, 2)}", MaterialTheme.colorScheme.tertiary),
-          ),
+          bars = sorted.mapIndexed { idx, item ->
+            BarDatum(
+              label = item.offer.name.take(10),
+              value = item.pricePerNorm,
+              formattedValue = "$sym ${CalculatorEngine.formatNumber(item.pricePerNorm, 2)}",
+              color = if (idx == 0) sem.success else cs.primary,
+            )
+          },
         )
         Spacer(Modifier.height(10.dp))
-        OmniCopyRow("Product A per ${comparison.normUnitLabel}", "$sym ${CalculatorEngine.formatNumber(comparison.pricePerNormA, 2)}")
-        Spacer(Modifier.height(6.dp))
-        OmniCopyRow("Product B per ${comparison.normUnitLabel}", "$sym ${CalculatorEngine.formatNumber(comparison.pricePerNormB, 2)}")
-        if (unitA.dimension.name in listOf("WEIGHT", "VOLUME")) {
-          val macroLabel = if (unitA.dimension.name == "WEIGHT") "1 kg" else "1 L"
+        sorted.forEach { item ->
+          val tag = if (item.rank == 1) "#1 Best Value" else "#${item.rank} (+${CalculatorEngine.formatNumber(item.percentMoreThanCheapest, 1)}%)"
+          OmniCopyRow(
+            label = "$tag • ${item.offer.name} (per ${comparison.normUnitLabel})",
+            value = "$sym ${CalculatorEngine.formatNumber(item.pricePerNorm, 2)}" +
+              if (item.offer.unit.dimension in listOf(ProductDimension.WEIGHT, ProductDimension.VOLUME)) {
+                " • $sym ${CalculatorEngine.formatNumber(item.pricePerMacro, 2)} / ${comparison.macroUnitLabel}"
+              } else "",
+          )
           Spacer(Modifier.height(6.dp))
-          OmniCopyRow("Product A per $macroLabel", "$sym ${CalculatorEngine.formatNumber(comparison.pricePerKgOrLOrItemA, 2)}")
-          Spacer(Modifier.height(6.dp))
-          OmniCopyRow("Product B per $macroLabel", "$sym ${CalculatorEngine.formatNumber(comparison.pricePerKgOrLOrItemB, 2)}")
         }
-        Spacer(Modifier.height(8.dp))
-        Text("Rates: 1 $curA = ${CalculatorEngine.formatNumber(rateA.rate ?: 1.0, 4)} $targetCurrency (${rateA.source.label}); 1 $curB = ${CalculatorEngine.formatNumber(rateB.rate ?: 1.0, 4)} $targetCurrency (${rateB.source.label})", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        val reportText = buildString {
+          appendLine("OmniKit Unit Price Comparison ($targetCurrency)")
+          appendLine("Normalized unit: ${comparison.normUnitLabel}")
+          sorted.forEach { item ->
+            appendLine("#${item.rank} ${item.offer.name}: $sym ${CalculatorEngine.formatNumber(item.pricePerNorm, 2)} / ${comparison.normUnitLabel} (+${CalculatorEngine.formatNumber(item.percentMoreThanCheapest, 1)}%)")
+          }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+          OmniOutlinedButton(onClick = { shareTextContent(context, "Unit Price Comparison", reportText) }) {
+            Icon(Icons.Default.Share, contentDescription = null, modifier = Modifier.size(16.dp))
+            Spacer(Modifier.width(4.dp))
+            Text("Share Report")
+          }
+          OmniOutlinedButton(onClick = {
+            shareFileBytes(context, "omnikit_unit_price_comparison.txt", "text/plain", reportText.toByteArray(), "Export Comparison")
+          }) {
+            Icon(Icons.Default.Download, contentDescription = null, modifier = Modifier.size(16.dp))
+            Spacer(Modifier.width(4.dp))
+            Text("Export TXT")
+          }
+        }
       }
     }
   }
@@ -485,7 +668,8 @@ private fun CurrencyPickerChipRow(selected: String, onSelect: (String) -> Unit) 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ProductEntryCard(
-  title: String,
+  name: String,
+  onName: (String) -> Unit,
   qty: String,
   onQty: (String) -> Unit,
   unit: ProductUnit,
@@ -494,9 +678,24 @@ private fun ProductEntryCard(
   onPrice: (String) -> Unit,
   currency: String,
   onCurrency: (String) -> Unit,
+  canDelete: Boolean,
+  onDelete: () -> Unit,
 ) {
   OmniCard {
-    OmniSectionHeader(title)
+    Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+      OutlinedTextField(
+        value = name,
+        onValueChange = onName,
+        label = { Text("Product Name") },
+        singleLine = true,
+        modifier = Modifier.weight(1f),
+      )
+      if (canDelete) {
+        IconButton(onClick = onDelete) {
+          Icon(Icons.Default.Delete, contentDescription = "Remove product", tint = MaterialTheme.colorScheme.error)
+        }
+      }
+    }
     Spacer(Modifier.height(6.dp))
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
       OutlinedTextField(value = qty, onValueChange = onQty, label = { Text("Qty") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.weight(1f))

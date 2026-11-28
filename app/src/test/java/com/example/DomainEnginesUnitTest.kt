@@ -252,4 +252,72 @@ class DomainEnginesUnitTest {
     assertEquals(3, com.example.core.design.HapticIntensity.entries.size)
     assertTrue(InterfaceStyleRegistry.styles.all { it.motionPersonality.label.isNotBlank() })
   }
+
+  @Test
+  fun update1EngineRefinementsAndEdgeCases() {
+    // 1. Scientific calculator extensions & domain guards
+    assertEquals(kotlin.math.E, CalculatorEngine.evaluate("exp(1)").getOrThrow().numericValue, 1e-9)
+    assertEquals(0.0, CalculatorEngine.evaluate("sinh(0)").getOrThrow().numericValue, 1e-9)
+    assertEquals(60.0, CalculatorEngine.evaluate("acos(0.5)", useDegrees = true).getOrThrow().numericValue, 1e-9)
+    assertEquals(3.0, CalculatorEngine.evaluate("log2(8)").getOrThrow().numericValue, 1e-9)
+    assertEquals(3.0, CalculatorEngine.evaluate("cbrt(27)").getOrThrow().numericValue, 1e-9)
+    assertTrue(CalculatorEngine.evaluate("acos(2)").isFailure)
+    assertTrue(CalculatorEngine.evaluate("tan(90)", useDegrees = true).isFailure)
+
+    // 2. Simple interest with monthly contributions & negative-input clamping
+    val simpleWithContrib = MathStatsFinanceEngine.calculateInterest(
+      principal = 1000.0,
+      annualRatePercent = 12.0,
+      years = 1,
+      isCompound = false,
+      monthlyContribution = 100.0,
+    )
+    // 1000 + 1200 contributions = 2200; principal interest = 120; deposit interest = 100 * 0.12 * (12*13/2)/12 = 78 -> 2398.0
+    assertEquals(2200.0, simpleWithContrib.totalContributions, 1e-6)
+    assertEquals(198.0, simpleWithContrib.totalInterest, 1e-6)
+    assertEquals(2398.0, simpleWithContrib.finalAmount, 1e-6)
+    val clamped = MathStatsFinanceEngine.calculateInterest(-500.0, -5.0, 1, isCompound = false, monthlyContribution = -10.0)
+    assertEquals(0.0, clamped.finalAmount, 1e-6)
+
+    // 3. Formatter XXE / blank XML guards & 12h vs 24h timestamp clock formatting
+    assertTrue(FormatterEngine.formatXml("   ").isFailure)
+    assertTrue(FormatterEngine.xmlToJson("").isFailure)
+    val xxeSample = "<!DOCTYPE foo [<!ENTITY xxe SYSTEM \"file:///etc/passwd\">]><root>&xxe;</root>"
+    assertTrue(FormatterEngine.formatXml(xxeSample).isFailure)
+    assertTrue(FormatterEngine.xmlToJson(xxeSample).isFailure)
+    val ts12 = FormatterEngine.fromEpoch(0L, isMillis = false, use24HourClock = false)
+    val ts24 = FormatterEngine.fromEpoch(0L, isMillis = false, use24HourClock = true)
+    assertTrue(ts12.localFormatted.contains("AM") || ts12.localFormatted.contains("PM"))
+    assertFalse(ts24.localFormatted.contains("AM") || ts24.localFormatted.contains("PM"))
+
+    // 4. Text byte encoding & grapheme counting
+    val encInfo = TextEngine.inspectByteEncodings("A🚀")
+    val utf32 = encInfo.first { it.encoding == "UTF-32BE" }
+    val ascii = encInfo.first { it.encoding == "US-ASCII" }
+    assertEquals(8, utf32.bytes)
+    assertEquals(1, ascii.lossyCharCount)
+    assertEquals(4, TextEngine.countGraphemes("Hi 👋"))
+
+    // 5. Multi-product unit price comparison
+    val multi = UnitPriceComparatorEngine.compareMultiple(
+      listOf(
+        UnitPriceComparatorEngine.ProductOffer(1L, "Product A", 500.0, ProductUnit.GRAM, 2.0, 80.0),
+        UnitPriceComparatorEngine.ProductOffer(2L, "Product B", 1.0, ProductUnit.KILOGRAM, 250.0, 1.0),
+        UnitPriceComparatorEngine.ProductOffer(3L, "Product C", 250.0, ProductUnit.GRAM, 90.0, 1.0),
+      ),
+    )
+    assertTrue(multi.compatible)
+    assertEquals("Product B", multi.cheapestName)
+    assertEquals(1, multi.items.first { it.offer.name == "Product B" }.rank)
+    assertEquals(2, multi.items.first { it.offer.name == "Product A" }.rank)
+    assertEquals(3, multi.items.first { it.offer.name == "Product C" }.rank)
+
+    val badMulti = UnitPriceComparatorEngine.compareMultiple(
+      listOf(
+        UnitPriceComparatorEngine.ProductOffer(1L, "Weight Item", 1.0, ProductUnit.KILOGRAM, 10.0, 1.0),
+        UnitPriceComparatorEngine.ProductOffer(2L, "Volume Item", 1.0, ProductUnit.LITRE, 10.0, 1.0),
+      ),
+    )
+    assertFalse(badMulti.compatible)
+  }
 }

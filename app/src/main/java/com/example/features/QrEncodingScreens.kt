@@ -37,15 +37,18 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.QrCodeScanner
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -73,6 +76,9 @@ import com.example.core.design.OmniEmptyState
 import com.example.core.design.OmniOutlinedButton
 import com.example.core.design.OmniSectionHeader
 import com.example.core.design.OmniTextStyles
+import com.example.core.design.copyToClipboard
+import com.example.core.design.shareFileBytes
+import com.example.core.design.shareTextContent
 import com.example.domain.EncodingAlgorithm
 import com.example.domain.EncodingEngine
 import com.example.domain.HashAlgorithm
@@ -642,6 +648,13 @@ fun QrBarcodeScannerScreen() {
   }
 }
 
+private data class BatchFileHashResult(
+  val fileName: String,
+  val sizeBytes: Long,
+  val digest: String?,
+  val error: String? = null,
+)
+
 @kotlin.OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun HashChecksumScreen() {
@@ -653,6 +666,13 @@ fun HashChecksumScreen() {
   var expectedHash by remember { mutableStateOf("") }
   var fileName by remember { mutableStateOf<String?>(null) }
   var fileHash by remember { mutableStateOf<String?>(null) }
+
+  var batchRunning by remember { mutableStateOf(false) }
+  var batchCancelRequested by remember { mutableStateOf(false) }
+  var batchProgress by remember { mutableIntStateOf(0) }
+  var batchTotal by remember { mutableIntStateOf(0) }
+  var batchResults by remember { mutableStateOf<List<BatchFileHashResult>>(emptyList()) }
+  var batchAlgoUsed by remember { mutableStateOf(HashAlgorithm.SHA256) }
 
   val textHash = remember(textInput, algo) {
     SecurityHashEngine.hashText(textInput, algo)
@@ -672,6 +692,78 @@ fun HashChecksumScreen() {
           fileName = name
           fileHash = digest
         }
+      }
+    }
+  }
+
+  val batchPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+    if (uris.isNotEmpty()) {
+      batchRunning = true
+      batchCancelRequested = false
+      batchProgress = 0
+      batchTotal = uris.size
+      batchResults = emptyList()
+      val selectedAlgo = algo
+      batchAlgoUsed = selectedAlgo
+      scope.launch(Dispatchers.IO) {
+        val acc = mutableListOf<BatchFileHashResult>()
+        for ((idx, uri) in uris.withIndex()) {
+          if (batchCancelRequested) break
+          var name = "File ${idx + 1}"
+          var size = 0L
+          context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE), null, null, null)?.use { c ->
+            if (c.moveToFirst()) {
+              name = c.getString(0) ?: name
+              size = c.getLong(1)
+            }
+          }
+          val item = runCatching {
+            val digest = context.contentResolver.openInputStream(uri)?.use { stream ->
+              SecurityHashEngine.hashStream(stream, selectedAlgo)
+            } ?: error("Cannot open file stream")
+            BatchFileHashResult(name, size, digest, null)
+          }.getOrElse { err ->
+            BatchFileHashResult(name, size, null, err.message ?: "Read failed")
+          }
+          acc += item
+          withContext(Dispatchers.Main) {
+            batchProgress = idx + 1
+            batchResults = acc.toList()
+          }
+        }
+        withContext(Dispatchers.Main) {
+          batchRunning = false
+        }
+      }
+    }
+  }
+
+  val reportText = remember(batchResults, batchAlgoUsed, expectedHash) {
+    buildString {
+      appendLine("OmniKit Batch Checksum Report (${batchAlgoUsed.title})")
+      batchResults.forEach { r ->
+        if (r.digest != null) {
+          val matchSuffix = if (expectedHash.isNotBlank()) {
+            if (SecurityHashEngine.verifyChecksum(r.digest, expectedHash)) " [MATCH]" else " [MISMATCH]"
+          } else ""
+          appendLine("${r.digest}  ${r.fileName} (${r.sizeBytes} bytes)$matchSuffix")
+        } else {
+          appendLine("ERROR  ${r.fileName}: ${r.error}")
+        }
+      }
+    }.trimEnd()
+  }
+
+  val exportReport = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/plain")) { uri ->
+    if (uri != null) {
+      runCatching {
+        context.contentResolver.openOutputStream(uri)?.use { out ->
+          out.write(reportText.toByteArray(Charsets.UTF_8))
+        } ?: error("Unable to open output stream")
+      }.onSuccess {
+        Toast.makeText(context, "Exported checksum report", Toast.LENGTH_SHORT).show()
+      }.onFailure { err ->
+        Toast.makeText(context, "Export failed: ${err.message}", Toast.LENGTH_SHORT).show()
       }
     }
   }
@@ -713,8 +805,17 @@ fun HashChecksumScreen() {
         modifier = Modifier.fillMaxWidth().testTag("hash_text_input"),
       )
       Spacer(Modifier.height(8.dp))
-      OmniOutlinedButton(onClick = { filePicker.launch(arrayOf("*/*")) }, modifier = Modifier.fillMaxWidth()) {
-        Text("Or Pick Any File (Streaming SAF Hash)")
+      Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        OmniOutlinedButton(onClick = { filePicker.launch(arrayOf("*/*")) }, modifier = Modifier.weight(1f)) {
+          Text("Pick Single File")
+        }
+        OmniOutlinedButton(
+          enabled = !batchRunning,
+          onClick = { batchPicker.launch(arrayOf("*/*")) },
+          modifier = Modifier.weight(1f),
+        ) {
+          Text("Batch Multi-File")
+        }
       }
       if (fileName != null) {
         Spacer(Modifier.height(4.dp))
@@ -723,7 +824,12 @@ fun HashChecksumScreen() {
     }
 
     OmniCard {
-      OmniCopyRow("${algo.title} Digest", activeDigest, isMonospace = true)
+      OmniCopyRow(
+        label = "${algo.title} Digest",
+        value = activeDigest,
+        isMonospace = true,
+        onShare = { shareTextContent(context, "${algo.title} Checksum", "${fileName ?: "Text"}: $activeDigest") },
+      )
       Spacer(Modifier.height(8.dp))
       OutlinedTextField(
         value = expectedHash,
@@ -738,6 +844,41 @@ fun HashChecksumScreen() {
         message = if (verifyResult) "Computed ${algo.title} digest matches the expected checksum." else "Digest does not match expected checksum.",
         kind = if (verifyResult) OmniBannerKind.SUCCESS else OmniBannerKind.ERROR,
       )
+    }
+
+    if (batchRunning || batchResults.isNotEmpty()) {
+      OmniCard {
+        OmniSectionHeader(
+          title = "Batch File Hashes (${batchAlgoUsed.title})",
+          subtitle = if (batchRunning) "Hashing $batchProgress / $batchTotal…" else "${batchResults.size} file(s) hashed",
+          action = if (batchRunning) {
+            { TextButton(onClick = { batchCancelRequested = true }) { Text("Cancel") } }
+          } else null,
+        )
+        if (batchRunning && batchTotal > 0) {
+          Spacer(Modifier.height(6.dp))
+          LinearProgressIndicator(progress = { (batchProgress.toFloat() / batchTotal).coerceIn(0f, 1f) }, modifier = Modifier.fillMaxWidth())
+        }
+        if (batchResults.isNotEmpty()) {
+          Spacer(Modifier.height(8.dp))
+          batchResults.forEach { res ->
+            if (res.digest != null) {
+              val statusLabel = if (expectedHash.isNotBlank()) {
+                if (SecurityHashEngine.verifyChecksum(res.digest, expectedHash)) " • MATCH" else " • MISMATCH"
+              } else ""
+              OmniCopyRow("${res.fileName} (${res.sizeBytes / 1024} KB)$statusLabel", res.digest, isMonospace = true)
+            } else {
+              OmniBannerCard(title = res.fileName, message = res.error ?: "Failed to hash file", kind = OmniBannerKind.ERROR)
+            }
+            Spacer(Modifier.height(6.dp))
+          }
+          Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OmniOutlinedButton(onClick = { copyToClipboard(context, "Checksum Report", reportText) }, modifier = Modifier.weight(1f)) { Text("Copy") }
+            OmniOutlinedButton(onClick = { shareTextContent(context, "Checksum Report", reportText) }, modifier = Modifier.weight(1f)) { Text("Share") }
+            OmniOutlinedButton(onClick = { exportReport.launch("checksums_${batchAlgoUsed.name.lowercase()}.txt") }, modifier = Modifier.weight(1f)) { Text("Export TXT") }
+          }
+        }
+      }
     }
   }
 }
